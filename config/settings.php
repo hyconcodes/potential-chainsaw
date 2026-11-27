@@ -1,0 +1,235 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cache
+    |--------------------------------------------------------------------------
+    |
+    | All settings are read through the SettingsService and cached under this
+    | key. Bump the version suffix when the definition shape changes.
+    |
+    */
+
+    'cache_key' => 'barnee.settings.v1',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Groups
+    |--------------------------------------------------------------------------
+    |
+    | Used by the admin Settings screen to group fields into cards.
+    |
+    */
+
+    'groups' => [
+
+        'app' => [
+            'label' => 'Brand',
+            'description' => 'The public name used across the app and the installed PWA.',
+        ],
+
+        'coins' => [
+            'label' => 'Coins and unlocks',
+            'description' => 'What members pay for messages and unlocks, and the platform share.',
+        ],
+
+        'transfers' => [
+            'label' => 'Transfers',
+            'description' => 'Limits and fees when members send coins by username.',
+        ],
+
+        'withdrawals' => [
+            'label' => 'Withdrawals',
+            'description' => 'Cash-out rules. Keep withdrawals off until a coin-to-naira rate is agreed.',
+        ],
+
+        'media' => [
+            'label' => 'Media limits',
+            'description' => 'Upload caps for profile photos and videos.',
+        ],
+
+        'discovery' => [
+            'label' => 'Discovery',
+            'description' => 'How many profiles load per page in the grid.',
+        ],
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Definitions
+    |--------------------------------------------------------------------------
+    |
+    | The admin-editable settings. Types drive casting in the service and the
+    | input rendered on the Settings screen. Defaults are seeded once and are
+    | only used until the admin changes a value.
+    |
+    */
+
+    'definitions' => [
+
+        'app_name' => [
+            'group' => 'app',
+            'label' => 'App name',
+            'type' => 'string',
+            'default' => env('APP_NAME', 'Barnee'),
+            'rules' => ['required', 'string', 'max:30'],
+            'help' => 'Shown in the interface, the PWA manifest and the install prompt.',
+        ],
+
+        'message_cost_coins' => [
+            'group' => 'coins',
+            'label' => 'Message cost',
+            'type' => 'int',
+            'default' => 3,
+            'rules' => ['required', 'integer', 'min:0', 'max:100000'],
+            'help' => 'Coins charged to the sender for each chat message.',
+        ],
+
+        'unlock_price_coins' => [
+            'group' => 'coins',
+            'label' => 'Unlock price',
+            'type' => 'int',
+            'default' => 50,
+            'rules' => ['required', 'integer', 'min:0', 'max:100000'],
+            'help' => 'Coins a viewer pays to reveal a private profile. Placeholder value.',
+            'placeholder' => true,
+        ],
+
+        'unlock_admin_fee_percent' => [
+            'group' => 'coins',
+            'label' => 'Unlock platform fee',
+            'type' => 'int',
+            'default' => 20,
+            'rules' => ['required', 'integer', 'min:0', 'max:100'],
+            'help' => 'Percentage of each unlock that goes to the platform wallet. Placeholder value.',
+            'placeholder' => true,
+        ],
+
+        'transfer_fee_percent' => [
+            'group' => 'transfers',
+            'label' => 'Transfer fee',
+            'type' => 'int',
+            'default' => 2,
+            'rules' => ['required', 'integer', 'min:0', 'max:100'],
+            'help' => 'Percentage of the amount, paid by the sender on top.',
+        ],
+
+        'transfer_max_amount' => [
+            'group' => 'transfers',
+            'label' => 'Maximum transfer',
+            'type' => 'int',
+            'default' => 500,
+            'rules' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'help' => 'Largest single transfer in coins.',
+        ],
+
+        'transfer_daily_limit' => [
+            'group' => 'transfers',
+            'label' => 'Daily transfer limit',
+            'type' => 'int',
+            'default' => null,
+            'nullable' => true,
+            'rules' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'help' => 'Leave empty for no daily cap.',
+        ],
+
+        'transfer_keeps_bucket' => [
+            'group' => 'transfers',
+            'label' => 'Keep origin bucket',
+            'type' => 'bool',
+            'default' => true,
+            'rules' => ['boolean'],
+            'help' => 'When on, transferred coins stay purchased or earned as they were.',
+        ],
+
+        'withdraw_enabled' => [
+            'group' => 'withdrawals',
+            'label' => 'Withdrawals enabled',
+            'type' => 'bool',
+            'default' => false,
+            'rules' => ['boolean'],
+            'help' => 'Turn on only after legal checks and a coin-to-naira rate are agreed.',
+        ],
+
+        'withdraw_min_coins' => [
+            'group' => 'withdrawals',
+            'label' => 'Minimum withdrawal',
+            'type' => 'int',
+            'default' => 200,
+            'rules' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'help' => 'Smallest amount of earned coins a member can cash out.',
+        ],
+
+        'withdraw_fee_percent' => [
+            'group' => 'withdrawals',
+            'label' => 'Withdrawal fee',
+            'type' => 'int',
+            'default' => 0,
+            'rules' => ['required', 'integer', 'min:0', 'max:100'],
+            'help' => 'Percentage taken from each withdrawal.',
+        ],
+
+        'coin_to_naira_rate' => [
+            'group' => 'withdrawals',
+            'label' => 'Coin to naira rate',
+            'type' => 'float',
+            'default' => null,
+            'nullable' => true,
+            'rules' => ['nullable', 'numeric', 'min:0'],
+            'help' => 'Naira paid per coin. While empty, withdrawals stay unusable. Not decided yet.',
+            'placeholder' => true,
+        ],
+
+        'max_photos' => [
+            'group' => 'media',
+            'label' => 'Photos per profile',
+            'type' => 'int',
+            'default' => 6,
+            'rules' => ['required', 'integer', 'min:1', 'max:20'],
+            'help' => 'Maximum photos a member can upload.',
+        ],
+
+        'max_videos' => [
+            'group' => 'media',
+            'label' => 'Videos per profile',
+            'type' => 'int',
+            'default' => 2,
+            'rules' => ['required', 'integer', 'min:0', 'max:10'],
+            'help' => 'Maximum videos a member can upload.',
+        ],
+
+        'max_photo_mb' => [
+            'group' => 'media',
+            'label' => 'Photo size cap',
+            'type' => 'int',
+            'default' => 5,
+            'rules' => ['required', 'integer', 'min:1', 'max:50'],
+            'help' => 'Largest photo file in megabytes. Placeholder value.',
+            'placeholder' => true,
+        ],
+
+        'max_video_mb' => [
+            'group' => 'media',
+            'label' => 'Video size cap',
+            'type' => 'int',
+            'default' => 50,
+            'rules' => ['required', 'integer', 'min:1', 'max:500'],
+            'help' => 'Largest video file in megabytes. Placeholder value.',
+            'placeholder' => true,
+        ],
+
+        'grid_page_size' => [
+            'group' => 'discovery',
+            'label' => 'Grid page size',
+            'type' => 'int',
+            'default' => 18,
+            'rules' => ['required', 'integer', 'min:3', 'max:60'],
+            'help' => 'Profiles loaded per batch in the discovery grid.',
+        ],
+
+    ],
+
+];

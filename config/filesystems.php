@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Avatar Disk
+    |--------------------------------------------------------------------------
+    |
+    | Admin-uploaded profile avatars are public assets, so they do not use the
+    | private default disk. Point this at R2 in production when ready.
+    |
+    */
+
+    'avatar_disk' => env('AVATAR_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

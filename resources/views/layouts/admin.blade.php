@@ -18,18 +18,21 @@
         @livewireStyles
     </head>
     <body class="bg-surface text-ink antialiased">
-        <header class="border-b border-line bg-white">
-            <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-                <div class="flex items-center gap-3">
+        <header class="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+            <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3" wire:navigate>
                     <x-brand-mark :size="32" />
-                    <div class="leading-tight">
-                        <p class="text-[15px] font-semibold">{{ config('app.name') }}</p>
-                        <p class="text-[13px] text-muted">Admin</p>
-                    </div>
-                </div>
 
-                <div class="flex items-center gap-4">
-                    <span class="hidden text-[13px] text-muted sm:block">{{ auth()->user()?->email }}</span>
+                    <span class="leading-tight">
+                        <span class="block text-[15px] font-semibold">{{ config('app.name') }}</span>
+                        <span class="block text-[13px] text-muted">Admin</span>
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <a href="{{ route('home') }}" class="chip hidden sm:inline-flex" wire:navigate>View app</a>
+
+                    <span class="hidden text-[13px] text-muted md:block">{{ auth()->user()?->email }}</span>
 
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
@@ -39,9 +42,15 @@
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-6xl px-6 py-8">
-            {{ $slot }}
-        </main>
+        <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
+            <x-admin-nav />
+
+            <main class="min-w-0 flex-1">
+                {{ $slot }}
+            </main>
+        </div>
+
+        <x-toast />
 
         @livewireScripts
     </body>

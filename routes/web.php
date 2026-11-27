@@ -24,6 +24,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', LogoutController::class)->name('logout');
 });
 
-Route::middleware(['auth', 'can:access-admin'])->group(function () {
-    Route::livewire('/admin', 'pages::admin.dashboard')->name('admin.dashboard');
+Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::livewire('/', 'pages::admin.dashboard')->name('dashboard');
+    Route::livewire('/plans', 'pages::admin.plans')->name('plans');
+    Route::livewire('/settings', 'pages::admin.settings')->name('settings');
+    Route::livewire('/avatars', 'pages::admin.avatars')->name('avatars');
+    Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');
 });
