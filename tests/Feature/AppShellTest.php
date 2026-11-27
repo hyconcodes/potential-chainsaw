@@ -11,17 +11,17 @@ it('renders the authenticated shell with the dock', function () {
     $this->actingAs($user)
         ->get('/home')
         ->assertOk()
-        ->assertSee('Hey, amaka')
+        ->assertSee('Hey &#64;amaka', false)
         ->assertSee('aria-label="Main"', false)
         ->assertSee(route('feed.index'), false)
         ->assertSee(route('chats.index'), false);
 });
 
-it('renders the feed and chats placeholders', function () {
+it('renders the feed placeholder and the empty chats screen', function () {
     $user = User::factory()->onboarded()->create();
 
     $this->actingAs($user)->get('/feed')->assertOk()->assertSee('Posts, replies and anonymous voices');
-    $this->actingAs($user)->get('/chats')->assertOk()->assertSee('Your conversations will live here');
+    $this->actingAs($user)->get('/chats')->assertOk()->assertSee('No chats yet');
 });
 
 it('shows the signed-in member on the me screen', function () {

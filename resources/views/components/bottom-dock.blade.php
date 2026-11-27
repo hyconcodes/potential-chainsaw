@@ -5,6 +5,10 @@
         ['route' => 'chats.index', 'label' => 'Chats', 'icon' => 'chat'],
         ['route' => 'me', 'label' => 'Me', 'icon' => 'user'],
     ];
+
+    $unreadChats = auth()->check()
+        ? app(\App\Services\ChatService::class)->unreadCount(auth()->user())
+        : 0;
 @endphp
 
 <nav
@@ -19,7 +23,7 @@
             wire:navigate
             @if ($active) aria-current="page" @endif
             @class([
-                'flex h-12 items-center justify-center gap-2 rounded-pill text-[13px] font-semibold transition active:scale-95',
+                'relative flex h-12 items-center justify-center gap-2 rounded-pill text-[13px] font-semibold transition active:scale-95',
                 'bg-accent px-4 text-accent-ink' => $active,
                 'w-12 text-muted hover:text-ink' => ! $active,
             ])
@@ -46,6 +50,12 @@
             <span class="sr-only">{{ $tab['label'] }}</span>
             @if ($active)
                 <span aria-hidden="true">{{ $tab['label'] }}</span>
+            @endif
+
+            @if ($tab['route'] === 'chats.index' && $unreadChats > 0)
+                <span class="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-danger text-[9px] font-bold text-white">
+                    {{ $unreadChats > 9 ? '9+' : $unreadChats }}
+                </span>
             @endif
         </a>
     @endforeach

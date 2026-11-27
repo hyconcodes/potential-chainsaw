@@ -33,6 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/home', 'pages::home')->name('home');
     Route::livewire('/feed', 'pages::feed')->name('feed.index');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
+    Route::livewire('/chats/{conversation}', 'pages::chats.show')->name('chats.show');
     Route::livewire('/me', 'pages::me')->name('me');
 
     Route::livewire('/plans', 'pages::plans')->name('plans');

@@ -30,6 +30,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'has_subscribed_at' => 'datetime',
+            'last_active_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
@@ -119,13 +120,45 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(ProfileUnlock::class, 'owner_id');
     }
 
+    /**
+     * @return HasMany<Conversation, $this>
+     */
+    public function conversationsAsOne(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'user_one_id');
+    }
+
+    /**
+     * @return HasMany<Conversation, $this>
+     */
+    public function conversationsAsTwo(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'user_two_id');
+    }
+
+    /**
+     * @return HasMany<Message, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class, 'sender_id');
+    }
+
     public function hasBlocked(User $other): bool
     {
+        if ($this->relationLoaded('blocksMade')) {
+            return $this->blocksMade->contains('blocked_id', $other->getKey());
+        }
+
         return $this->blocksMade()->where('blocked_id', $other->getKey())->exists();
     }
 
     public function isBlockedBy(User $other): bool
     {
+        if ($this->relationLoaded('blocksReceived')) {
+            return $this->blocksReceived->contains('blocker_id', $other->getKey());
+        }
+
         return $this->blocksReceived()->where('blocker_id', $other->getKey())->exists();
     }
 
@@ -136,6 +169,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasUnlocked(User $owner): bool
     {
+        if ($this->relationLoaded('unlocksMade')) {
+            return $this->unlocksMade->contains('owner_id', $owner->getKey());
+        }
+
         return $this->unlocksMade()->where('owner_id', $owner->getKey())->exists();
     }
 }

@@ -183,15 +183,21 @@ it('blocks a member and removes both profiles from view', function () {
         ->assertNotFound();
 });
 
-it('does not change anything when an unlock is requested during phase four', function () {
+it('asks an unsubscribed viewer to buy coins before unlocking a private profile', function () {
     $owner = User::factory()->privateProfile()->create(['username' => 'amaka']);
     $viewer = User::factory()->onboarded()->create();
 
     $this->actingAs($viewer);
 
     Livewire::test('pages::profiles.show', ['username' => 'amaka'])
+        ->assertSee('Unlock this profile')
         ->call('requestUnlock')
-        ->assertDispatched('toast');
+        ->assertDispatched(
+            'toast',
+            message: 'Buy a coin plan before unlocking profiles.',
+            actionLabel: 'See plans',
+            actionUrl: route('plans'),
+        );
 
     expect(ProfileUnlock::query()->count())->toBe(0);
 });

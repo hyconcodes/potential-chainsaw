@@ -116,6 +116,23 @@ class Profile extends Model
     }
 
     /**
+     * The profile's server-side coordinates. Never expose these to the browser.
+     *
+     * @return array{lat: float, lng: float}|null
+     */
+    public function coordinates(): ?array
+    {
+        if ($this->lat === null || $this->lng === null) {
+            return null;
+        }
+
+        return [
+            'lat' => (float) $this->lat,
+            'lng' => (float) $this->lng,
+        ];
+    }
+
+    /**
      * The badge line shown on cards and profile headers.
      */
     public function locationLabel(): ?string

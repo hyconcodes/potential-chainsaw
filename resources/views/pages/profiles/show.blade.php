@@ -2,9 +2,16 @@
 
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
+use App\Exceptions\InsufficientCoinsException;
+use App\Exceptions\MessagingBlockedException;
+use App\Exceptions\ProfileLockedException;
+use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Block;
+use App\Models\Conversation;
 use App\Models\Report;
 use App\Models\User;
+use App\Services\ChatService;
+use App\Services\UnlockService;
 use App\Support\Media\ProfileView;
 use App\Support\MediaVisibility;
 use Illuminate\Validation\Rule;
@@ -144,7 +151,62 @@ new class extends Component
 
     public function requestUnlock(): void
     {
-        $this->dispatch('toast', message: 'Unlocking arrives with Discover in the next update.');
+        $owner = $this->profileUser;
+
+        try {
+            app(UnlockService::class)->unlock(auth()->user(), $owner);
+        } catch (SubscriptionRequiredException) {
+            $this->dispatch(
+                'toast',
+                message: 'Buy a coin plan before unlocking profiles.',
+                actionLabel: 'See plans',
+                actionUrl: route('plans'),
+            );
+
+            return;
+        } catch (InsufficientCoinsException $exception) {
+            $this->dispatch(
+                'toast',
+                message: "Not enough coins. You need {$exception->required}.",
+                actionLabel: 'Top up',
+                actionUrl: route('plans'),
+            );
+
+            return;
+        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
+            $this->dispatch('toast', message: $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->profileView, $this->profileUser, $this->profile);
+
+        $this->dispatch('toast', message: 'Profile unlocked. Say hi, it is free.');
+    }
+
+    public function sayHi(): void
+    {
+        abort_if($this->isSelf, 403);
+
+        try {
+            $conversation = app(ChatService::class)->sayHi(auth()->user(), $this->profileUser);
+        } catch (ProfileLockedException) {
+            $this->dispatch('toast', message: 'Unlock this profile before saying hi.');
+
+            return;
+        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
+            $this->dispatch('toast', message: $exception->getMessage());
+
+            return;
+        }
+
+        $this->redirect(route('chats.show', $conversation), navigate: true);
+    }
+
+    #[Computed]
+    public function existingConversation(): ?Conversation
+    {
+        return app(ChatService::class)->between(auth()->user(), $this->profileUser);
     }
 };
 ?>
@@ -249,6 +311,18 @@ new class extends Component
                         <span class="chip">{{ $profile->level }} level</span>
                     @endif
                 </div>
+
+                @unless ($this->isSelf)
+                    <div class="mt-4 w-full max-w-[240px]">
+                        <x-ui.button type="button" wire:click="sayHi" wire:loading.attr="disabled" wire:target="sayHi">
+                            @if ($this->existingConversation)
+                                Chat
+                            @else
+                                <span aria-hidden="true">&#128075;</span> Say hi
+                            @endif
+                        </x-ui.button>
+                    </div>
+                @endunless
             </div>
 
             <div class="mt-6 grid grid-cols-2 gap-2 rounded-pill bg-chip p-1" role="tablist" aria-label="Profile sections">
