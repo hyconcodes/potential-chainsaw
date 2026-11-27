@@ -1,0 +1,188 @@
+<?php
+
+use App\Enums\OtpPurpose;
+use App\Mail\OtpMail;
+use App\Models\BankAccount;
+use App\Models\User;
+use App\Services\PinService;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+
+function settingsUser(): User
+{
+    return User::factory()->onboarded()->create([
+        'email' => 'student@example.com',
+    ])->fresh(['profile.school', 'bankAccount']);
+}
+
+it('creates a four-digit PIN from settings', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->assertSee('Not set')
+        ->set('pin', '4821')
+        ->set('pinConfirmation', '4821')
+        ->call('createPin')
+        ->assertHasNoErrors()
+        ->assertSee('Your PIN is set.');
+
+    $user->refresh();
+
+    expect($user->hasPin())->toBeTrue()
+        ->and(Hash::check('4821', $user->pin_hash))->toBeTrue();
+});
+
+it('rejects a mismatched PIN confirmation', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->set('pin', '1111')
+        ->set('pinConfirmation', '2222')
+        ->call('createPin')
+        ->assertHasErrors(['pinConfirmation']);
+
+    expect($user->fresh()->pin_hash)->toBeNull();
+});
+
+it('changes a PIN only with the current PIN', function () {
+    $user = User::factory()->withPin('1234')->create();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->set('currentPin', '0000')
+        ->set('pin', '5678')
+        ->set('pinConfirmation', '5678')
+        ->call('changePin')
+        ->assertSee('That PIN is not correct.');
+
+    Livewire::test('pages::settings')
+        ->set('currentPin', '1234')
+        ->set('pin', '5678')
+        ->set('pinConfirmation', '5678')
+        ->call('changePin')
+        ->assertHasNoErrors()
+        ->assertSee('Your PIN was changed.');
+
+    app(PinService::class)->verify($user->fresh(), '5678');
+});
+
+it('verifies a school email from settings', function () {
+    Mail::fake();
+
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    $component = Livewire::test('pages::settings')
+        ->assertSee('Not verified')
+        ->set('schoolEmail', 'Student@UNILAG.edu.ng')
+        ->call('sendSchoolCode')
+        ->assertHasNoErrors()
+        ->assertSet('schoolStep', 'verify')
+        ->assertSet('schoolEmail', 'student@unilag.edu.ng');
+
+    $mail = Mail::sent(OtpMail::class)->last();
+
+    expect($mail->purpose)->toBe(OtpPurpose::SchoolVerification);
+
+    $component
+        ->set('schoolCode', $mail->code)
+        ->call('verifySchool')
+        ->assertHasNoErrors()
+        ->assertSee('School email verified.');
+
+    $user->refresh();
+
+    expect($user->school_email)->toBe('student@unilag.edu.ng')
+        ->and($user->isSchoolVerified())->toBeTrue();
+});
+
+it('rejects a bad school code', function () {
+    Mail::fake();
+
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->set('schoolEmail', 'student@unilag.edu.ng')
+        ->call('sendSchoolCode')
+        ->set('schoolCode', '000000')
+        ->call('verifySchool')
+        ->assertSee('That code is not valid or has expired.');
+
+    expect($user->fresh()->school_verified_at)->toBeNull();
+});
+
+it('asks for a school before verifying one', function () {
+    Mail::fake();
+
+    $user = settingsUser();
+    $user->profile->forceFill(['school_id' => null])->save();
+
+    $this->actingAs($user->fresh(['profile']));
+
+    Livewire::test('pages::settings')
+        ->assertSee('Choose your school first');
+});
+
+it('resolves and saves a bank account', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->set('bankCode', '058')
+        ->set('accountNumber', '0123456789')
+        ->call('saveBank')
+        ->assertHasNoErrors()
+        ->assertSee('Bank account saved.');
+
+    $account = $user->fresh()->bankAccount;
+
+    expect($account)->not->toBeNull()
+        ->and($account->bank_name)->toBe('Guaranty Trust Bank')
+        ->and($account->account_name)->toBe('TEST ACCOUNT')
+        ->and($account->account_number)->toBe('0123456789')
+        ->and($account->destination_id)->not->toBeNull();
+});
+
+it('rejects a bank account that cannot be resolved', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->set('bankCode', '058')
+        ->set('accountNumber', '12345')
+        ->call('saveBank')
+        ->assertHasErrors(['accountNumber']);
+
+    Livewire::test('pages::settings')
+        ->set('bankCode', '058')
+        ->set('accountNumber', '0000000000')
+        ->call('saveBank')
+        ->assertSee('That account number does not look right.');
+
+    expect(BankAccount::query()->where('user_id', $user->id)->count())->toBe(0);
+});
+
+it('removes a saved bank account', function () {
+    $user = settingsUser();
+    BankAccount::factory()->for($user)->create();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->assertSee('Remove account')
+        ->call('removeBank')
+        ->assertSee('Bank account removed.');
+
+    expect($user->fresh()->bankAccount)->toBeNull();
+});

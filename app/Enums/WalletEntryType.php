@@ -14,6 +14,7 @@ enum WalletEntryType: string
     case TransferFee = 'transfer_fee';
     case WithdrawalHold = 'withdrawal_hold';
     case WithdrawalReverse = 'withdrawal_reverse';
+    case WithdrawalFee = 'withdrawal_fee';
     case Adjustment = 'adjustment';
 
     public function label(): string

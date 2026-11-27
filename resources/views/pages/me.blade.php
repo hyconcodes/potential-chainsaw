@@ -148,6 +148,24 @@ new #[Title('Me')] class extends Component
             </div>
         @endif
 
+        <a href="{{ route('wallet') }}" class="card flex items-center gap-4 p-5" wire:navigate>
+            <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">
+                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 16.5v-9Z" />
+                    <path d="M4 8.5h13M16 12.5h4" />
+                </svg>
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 class="text-[18px] font-semibold text-ink">Wallet</h2>
+                <p class="mt-1 text-[14px] text-muted">Transfer coins, withdraw earnings and see your history</p>
+            </div>
+
+            <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+            </svg>
+        </a>
+
         <a href="{{ route('plans') }}" class="card flex items-center gap-4 p-5" wire:navigate>
             <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-coin-soft text-coin-ink" aria-hidden="true">
                 <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -161,6 +179,24 @@ new #[Title('Me')] class extends Component
                 <p class="mt-1 text-[14px] text-muted">
                     {{ number_format($this->user->wallet?->total() ?? 0) }} coins in your wallet
                 </p>
+            </div>
+
+            <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+            </svg>
+        </a>
+
+        <a href="{{ route('settings') }}" class="card flex items-center gap-4 p-5" wire:navigate>
+            <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-chip text-ink" aria-hidden="true">
+                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+                </svg>
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 class="text-[18px] font-semibold text-ink">Settings</h2>
+                <p class="mt-1 text-[14px] text-muted">PIN, school verification and bank account</p>
             </div>
 
             <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

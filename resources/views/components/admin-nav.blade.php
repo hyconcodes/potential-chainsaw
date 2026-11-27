@@ -5,6 +5,8 @@
         ['route' => 'admin.settings', 'label' => 'Settings', 'icon' => 'sliders'],
         ['route' => 'admin.avatars', 'label' => 'Avatars', 'icon' => 'image'],
         ['route' => 'admin.schools', 'label' => 'Schools', 'icon' => 'school'],
+        ['route' => 'admin.school-verifications', 'label' => 'Verifications', 'icon' => 'shield'],
+        ['route' => 'admin.withdrawals', 'label' => 'Withdrawals', 'icon' => 'bank'],
         ['route' => 'admin.audit-log', 'label' => 'Audit log', 'icon' => 'list'],
     ];
 @endphp
@@ -57,6 +59,13 @@
                                 <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
                                 <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
                                 <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+                                @break
+                            @case('shield')
+                                <path d="M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6l7-2.5Z" />
+                                <path d="m9 12 2 2 4-4" />
+                                @break
+                            @case('bank')
+                                <path d="M4 9.5 12 4l8 5.5M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7M4 20h16" />
                                 @break
                         @endswitch
                     </svg>

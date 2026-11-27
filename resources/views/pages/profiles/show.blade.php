@@ -7,10 +7,15 @@ use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\ProfileLockedException;
 use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Block;
+use App\Models\Comment;
 use App\Models\Conversation;
+use App\Models\Post;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\ChatService;
+use App\Services\FeedService;
+use App\Services\FollowService;
+use App\Services\PostService;
 use App\Services\UnlockService;
 use App\Support\Media\ProfileView;
 use App\Support\MediaVisibility;
@@ -23,6 +28,12 @@ new class extends Component
     public int $profileUserId = 0;
 
     public string $tab = 'about';
+
+    public string $postSubTab = 'posts';
+
+    public int $socialBatch = 1;
+
+    public ?int $unlockUserId = null;
 
     public string $reportReason = '';
 
@@ -102,11 +113,193 @@ new class extends Component
         return (int) app(\App\Services\SettingsService::class)->get('unlock_price_coins');
     }
 
+    /**
+     * @return array{posts: int, followers: int, following: int}
+     */
+    #[Computed]
+    public function stats(): array
+    {
+        return app(FeedService::class)->profileStats($this->profileUser, auth()->user());
+    }
+
+    #[Computed]
+    public function isFollowing(): bool
+    {
+        if ($this->isSelf) {
+            return false;
+        }
+
+        return auth()->user()->isFollowing($this->profileUser);
+    }
+
+    /**
+     * @return array{items: \Illuminate\Support\Collection<int, \App\Models\Post|\App\Models\Comment>, has_more: bool}
+     */
+    #[Computed]
+    public function social(): array
+    {
+        $feed = app(FeedService::class);
+
+        if ($this->postSubTab === 'posts') {
+            $page = $feed->profilePosts($this->profileUser, auth()->user(), $this->socialBatch);
+
+            return ['items' => $page['posts'], 'has_more' => $page['has_more']];
+        }
+
+        $page = $feed->authoredComments(
+            $this->profileUser,
+            $this->postSubTab === 'replies' ? 'replies' : 'comments',
+            $this->socialBatch,
+        );
+
+        return ['items' => $page['items'], 'has_more' => $page['has_more']];
+    }
+
+    #[Computed]
+    public function hasMoreSocial(): bool
+    {
+        return $this->social['has_more'];
+    }
+
+    #[Computed]
+    public function walletBalance(): int
+    {
+        return (int) (auth()->user()->wallet?->total() ?? 0);
+    }
+
+    #[Computed]
+    public function unlockUser(): ?User
+    {
+        if ($this->unlockUserId === null) {
+            return null;
+        }
+
+        return User::query()
+            ->with(['profile.avatar', 'profile.profilePicture'])
+            ->find($this->unlockUserId);
+    }
+
     public function showTab(string $tab): void
     {
-        if (in_array($tab, ['about', 'photos'], true)) {
+        if (in_array($tab, ['about', 'photos', 'posts'], true)) {
             $this->tab = $tab;
         }
+    }
+
+    public function showPostSubTab(string $tab): void
+    {
+        if (! in_array($tab, ['posts', 'comments', 'replies'], true)) {
+            return;
+        }
+
+        $this->postSubTab = $tab;
+        $this->socialBatch = 1;
+
+        unset($this->social, $this->hasMoreSocial);
+    }
+
+    public function loadMoreSocial(): void
+    {
+        if (! $this->hasMoreSocial) {
+            return;
+        }
+
+        $this->socialBatch++;
+
+        unset($this->social, $this->hasMoreSocial);
+    }
+
+    public function toggleFollow(): void
+    {
+        abort_if($this->isSelf, 403);
+
+        try {
+            app(FollowService::class)->toggle(auth()->user(), $this->profileUser);
+        } catch (\InvalidArgumentException $exception) {
+            $this->dispatch('toast', message: $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->isFollowing, $this->stats, $this->social, $this->hasMoreSocial);
+    }
+
+    public function toggleLike(int $postId): void
+    {
+        $post = Post::query()->findOrFail($postId);
+
+        app(PostService::class)->toggleLike(auth()->user(), $post);
+
+        unset($this->social, $this->hasMoreSocial);
+    }
+
+    public function deletePost(int $postId): void
+    {
+        $post = Post::query()->findOrFail($postId);
+
+        app(PostService::class)->delete(auth()->user(), $post);
+
+        unset($this->social, $this->hasMoreSocial, $this->stats);
+
+        $this->dispatch('toast', message: 'Post deleted.');
+    }
+
+    public function openUnlock(int $userId): void
+    {
+        $this->unlockUserId = $userId;
+
+        unset($this->unlockUser);
+
+        $this->dispatch('open-sheet', name: 'unlock');
+    }
+
+    public function unlockProfile(): void
+    {
+        $owner = $this->unlockUser;
+
+        if ($owner === null) {
+            return;
+        }
+
+        try {
+            app(UnlockService::class)->unlock(auth()->user(), $owner);
+        } catch (SubscriptionRequiredException) {
+            $this->dispatch(
+                'toast',
+                message: 'Buy a coin plan before unlocking profiles.',
+                actionLabel: 'See plans',
+                actionUrl: route('plans'),
+            );
+
+            return;
+        } catch (InsufficientCoinsException $exception) {
+            $this->dispatch(
+                'toast',
+                message: "Not enough coins. You need {$exception->required}.",
+                actionLabel: 'Top up',
+                actionUrl: route('plans'),
+            );
+
+            return;
+        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
+            $this->dispatch('toast', message: $exception->getMessage());
+
+            return;
+        }
+
+        $this->unlockUserId = null;
+
+        unset(
+            $this->unlockUser,
+            $this->profileView,
+            $this->profileUser,
+            $this->profile,
+            $this->social,
+            $this->hasMoreSocial,
+        );
+
+        $this->dispatch('close-sheet');
+        $this->dispatch('toast', message: 'Profile unlocked.');
     }
 
     public function submitReport(): void
@@ -312,9 +505,41 @@ new class extends Component
                     @endif
                 </div>
 
+                <div class="mt-4 flex items-center justify-center gap-8">
+                    <div class="text-center">
+                        <p class="text-[17px] font-bold text-ink">{{ \App\Support\Formats::count($this->stats['posts']) }}</p>
+                        <p class="text-[12px] text-muted">Posts</p>
+                    </div>
+
+                    <div class="text-center">
+                        <p class="text-[17px] font-bold text-ink">{{ \App\Support\Formats::count($this->stats['followers']) }}</p>
+                        <p class="text-[12px] text-muted">Followers</p>
+                    </div>
+
+                    <div class="text-center">
+                        <p class="text-[17px] font-bold text-ink">{{ \App\Support\Formats::count($this->stats['following']) }}</p>
+                        <p class="text-[12px] text-muted">Following</p>
+                    </div>
+                </div>
+
                 @unless ($this->isSelf)
-                    <div class="mt-4 w-full max-w-[240px]">
-                        <x-ui.button type="button" wire:click="sayHi" wire:loading.attr="disabled" wire:target="sayHi">
+                    <div class="mt-4 flex w-full max-w-[320px] items-center gap-2">
+                        <button
+                            type="button"
+                            wire:click="toggleFollow"
+                            wire:loading.attr="disabled"
+                            wire:target="toggleFollow"
+                            @class([
+                                'h-11 flex-1 rounded-pill text-[14px] font-semibold transition active:scale-95 disabled:opacity-50',
+                                'bg-accent text-accent-ink' => ! $this->isFollowing,
+                                'bg-chip text-ink' => $this->isFollowing,
+                            ])
+                            aria-pressed="{{ $this->isFollowing ? 'true' : 'false' }}"
+                        >
+                            {{ $this->isFollowing ? 'Following' : 'Follow' }}
+                        </button>
+
+                        <x-ui.button type="button" wire:click="sayHi" wire:loading.attr="disabled" wire:target="sayHi" class="!h-11 flex-1">
                             @if ($this->existingConversation)
                                 Chat
                             @else
@@ -325,8 +550,8 @@ new class extends Component
                 @endunless
             </div>
 
-            <div class="mt-6 grid grid-cols-2 gap-2 rounded-pill bg-chip p-1" role="tablist" aria-label="Profile sections">
-                @foreach (['about' => 'About', 'photos' => 'Photos'] as $key => $label)
+            <div class="mt-6 grid grid-cols-3 gap-2 rounded-pill bg-chip p-1" role="tablist" aria-label="Profile sections">
+                @foreach (['about' => 'About', 'photos' => 'Photos', 'posts' => 'Posts'] as $key => $label)
                     <button
                         type="button"
                         wire:click="showTab('{{ $key }}')"
@@ -401,7 +626,7 @@ new class extends Component
                         </div>
                     @endif
                 </section>
-            @else
+            @elseif ($tab === 'photos')
                 <section class="mt-4">
                     @if ($this->photos->isEmpty() && $this->videos->isEmpty())
                         <div class="card px-6 py-12 text-center">
@@ -420,12 +645,91 @@ new class extends Component
                         </div>
                     @endif
                 </section>
+            @else
+                <section class="mt-4">
+                    @if ($this->isSelf)
+                        <div class="grid grid-cols-3 gap-1 rounded-pill bg-chip p-1" role="tablist" aria-label="Your social activity">
+                            @foreach (['posts' => 'Posts', 'comments' => 'Comments', 'replies' => 'Replies'] as $key => $label)
+                                <button
+                                    type="button"
+                                    wire:click="showPostSubTab('{{ $key }}')"
+                                    role="tab"
+                                    aria-selected="{{ $postSubTab === $key ? 'true' : 'false' }}"
+                                    @class([
+                                        'h-9 rounded-pill text-[12px] font-semibold transition',
+                                        'bg-white text-ink shadow-soft' => $postSubTab === $key,
+                                        'text-muted' => $postSubTab !== $key,
+                                    ])
+                                >
+                                    {{ $label }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @php($items = $this->social['items'])
+
+                    @if ($items->isEmpty())
+                        <div class="card mt-4 px-6 py-12 text-center">
+                            @if ($postSubTab === 'posts')
+                                <h3 class="text-[18px] font-semibold text-ink">No posts yet</h3>
+
+                                @if ($this->isSelf)
+                                    <p class="mt-2 text-[14px] leading-relaxed text-muted">Share something with your campus.</p>
+                                    <a href="{{ route('posts.compose') }}" class="btn mt-5" wire:navigate>Write a post</a>
+                                @else
+                                    <p class="mt-2 text-[14px] leading-relaxed text-muted">When &#64;{{ $owner->username }} posts, it shows up here.</p>
+                                @endif
+                            @else
+                                <h3 class="text-[18px] font-semibold text-ink">
+                                    No {{ $postSubTab === 'replies' ? 'replies' : 'comments' }} yet
+                                </h3>
+                                <p class="mt-2 text-[14px] leading-relaxed text-muted">
+                                    {{ $postSubTab === 'replies' ? 'Replies you write show up here.' : 'Comments you write show up here.' }}
+                                </p>
+                            @endif
+                        </div>
+                    @else
+                        <div class="mt-4 space-y-3">
+                            @foreach ($items as $item)
+                                @if ($item instanceof \App\Models\Post)
+                                    <x-post-card :post="$item" wire:key="profile-post-{{ $item->getKey() }}" />
+                                @else
+                                    <x-profile-comment :comment="$item" wire:key="profile-comment-{{ $item->getKey() }}" />
+                                @endif
+                            @endforeach
+
+                            @if ($this->hasMoreSocial)
+                                <div wire:intersect="loadMoreSocial" class="h-px" aria-hidden="true"></div>
+
+                                <div wire:loading wire:target="loadMoreSocial" class="rounded-card bg-white p-4 shadow-soft" aria-hidden="true">
+                                    <div class="space-y-2">
+                                        <div class="h-3 w-1/3 animate-pulse rounded-pill bg-chip"></div>
+                                        <div class="h-3 w-full animate-pulse rounded-pill bg-chip"></div>
+                                        <div class="h-3 w-2/3 animate-pulse rounded-pill bg-chip"></div>
+                                    </div>
+                                </div>
+                            @else
+                                <p class="py-4 text-center text-[13px] text-muted">You&rsquo;re all caught up.</p>
+                            @endif
+                        </div>
+                    @endif
+                </section>
             @endif
 
             @if ($this->isSelf)
                 <a href="{{ route('me') }}" class="btn btn-secondary mt-6" wire:navigate>Account settings</a>
             @endif
         </main>
+    @endif
+
+    @if ($this->unlockUser)
+        <x-unlock-sheet
+            :user="$this->unlockUser"
+            :price="$this->unlockPrice"
+            :balance="$this->walletBalance"
+            :has-subscribed="auth()->user()->hasSubscribed()"
+        />
     @endif
 
     @unless ($this->isSelf)

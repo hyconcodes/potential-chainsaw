@@ -126,12 +126,12 @@ Skeleton card: same size, `animate-pulse` blocks in `bg-chip` shaped like the re
 </div>
 ```
 
-**Unlock sheet** (one Livewire component, props: owner, price, balance, hasSubscribed):
+**Unlock sheet** (`x-unlock-sheet`, props `user`, `price`, `balance`, `hasSubscribed`, sheet name `unlock`): render it only when the parent has an unlock target (`@if ($this->unlockUser)`), otherwise its "Unlock this profile" title leaks into every profile response. If `user` is null the sheet body stays empty by design; the parent opens it with `$dispatch('open-sheet', name: 'unlock')`.
 1. Handle, then large avatar (88px stadium, locked avatar).
-2. Title `Unlock @username` (h3). One line: "See their photos, videos and full profile."
+2. Title `Unlock this profile` (h2). One line under it: "See &#64;username's photos, videos and full profile."
 3. Coin pill with the price, then "Your balance: 120 coins" in `small muted`.
 4. Primary CTA `Unlock for 50 coins`. Secondary text link `Not now`.
-5. Variants: **not subscribed** -> CTA `Subscribe to continue` (opens plans); **low balance** -> CTA `Top up coins` and a toast "Not enough coins"; **success** -> sheet content swaps to the real photo with a short fade, CTA becomes `View profile`.
+5. Variants: **not subscribed** -> link `Top up coins` (opens plans); **low balance** -> link `Top up coins` and a toast "Not enough coins"; **success** -> parent clears the target, closes the sheet and toasts "Profile unlocked."
 
 **Subscribe sheet:** title "Get coins to continue", list of active plans as compact rows (coins big, ₦ price, "One-time" chip on the first plan), CTA on the chosen row. Data from the plans table; hide the one-time plan after purchase.
 
@@ -158,17 +158,22 @@ Header: left = app mark or back circle, center = screen title (h3) or search, ri
 
 ## 7. Social
 
-**Post card** (`x-post-card`), `bg-white rounded-card shadow-soft p-4`:
-- Row: `x-author` (40px avatar, `@name` 600, timestamp `x-time-ago` muted) + more button.
+**Post card** (`x-post-card`, prop `post`), `bg-white rounded-card shadow-soft p-4`:
+- Row: `x-author :item="$post"` (40px avatar, `@name` 600, timestamp `x-time-ago` muted) + more/menu button.
 - Body 15px; "See more" after 6 lines.
-- Media: `rounded-card`, aspect 4:5 for single images, 2-up grid for more, video with a play circle, white inner ring (`ring-1 ring-white/60 ring-inset`).
-- **Quote-repost:** the quoted post renders inside as a nested tile (`rounded-tile bg-surface p-3`), smaller type, author + one-line body, media thumbnail. Deleted original -> "This post was deleted" in muted italic.
+- Media: `x-post-card` asks `MediaVisibility::canView($viewer, $post->user)` once, then renders `x-post-media :media :can-view` tiles. Tiles are `rounded-card`; one image gets 4:5, three get a 2-up grid with the first spanning both columns, a video gets a play circle, all with a white inner ring (`ring-1 ring-white/60 ring-inset`). A locked private author swaps the whole gallery for the placeholder "Unlock this profile to see their media." and never receives a real URL.
+- **Quote-repost:** the quoted post renders inside as a nested tile (`rounded-tile bg-surface p-3`), smaller type, author + one-line body, media thumbnail. A deleted original -> "This post was deleted" in muted italic.
 - Action row (44px targets): like (outline -> filled red heart + count), comment (+ count), quote (+ count), share/more at right. Counts use compact formatting (`1.2k`).
-- Anonymous posts show an `Anonymous` chip only to the author.
+- Anonymous posts show an `Anonymous` chip only to the author (`AuthorPresenter::showAnonymousChip`). Anonymous cards never render a profile link, real avatar, or real `@username`.
+- Parent contract: `toggleLike(int $postId)`, `deletePost(int $postId)`, `openUnlock(int $userId)` (used when a locked author's avatar/name is tapped).
 
-**Comment/reply:** avatar 28-32px, bubble `bg-surface rounded-thumb px-3 py-2`, name + time above, actions (Like, Reply) as small text buttons under it. Replies indent 40px, two stored levels; a reply to a reply starts with a `@username` span in `text-brand-soft-ink font-semibold`. "View 3 replies" link loads more.
+**Comments** (`x-comment-item`, props `comment`, `expanded`, `replyingToId`, `replyAnonymous`): avatar 28-32px via `x-author`, bubble `bg-surface rounded-thumb px-3 py-2`, actions (Like, Reply) as small text buttons under it. The first two replies render inline and a `View N replies` button calls the parent's `toggleComments` / expands the list. Parent contract: `toggleCommentLike(int $commentId)`, `startReply(int $commentId)`, `cancelReply`, `expandedComments`.
 
-**Composer** (`x-composer`): sheet or full page. Textarea auto-grows, media button, counter, `Post` primary pill. **Anonymous toggle**: a chip-style switch with the U icon, `role="switch" aria-checked`; when on, the avatar beside the textarea swaps to `x-anon-avatar` and a caption reads "Posting anonymously. Only you can see this is yours." Same toggle appears in comment and reply boxes.
+**Replies** (`x-comment-reply`, props `comment`, `replyingToId`, `replyAnonymous`): indented 40px, two stored levels only. A reply to a reply starts with the target's `@username` in `text-brand-soft-ink font-semibold`, read from `$comment->replyTo`. The inline box is `x-reply-form :target-id` and writes the parent's `replyBody` / `replyAnonymous`, then calls `addReply`.
+
+**Profile activity cards** (`x-profile-comment`, prop `comment`): used on Profile > Posts > Comments/Replies for the owner's own activity. Shows a `Comment`/`Reply` chip, an `Anonymous` chip plus the item's `anon_name` (because only the owner can see these), the body and `x-time-ago`.
+
+**Composer** (full page `pages::posts.compose`): textarea auto-grows, media upload (max images/videos from settings), body counter, `Post` primary pill, optional quoted post tile. **Anonymous toggle** (`x-anonymous-toggle :on="$anonymous" property="anonymous"`): chip-style switch with the U icon, `role="switch" aria-checked`; when on, the avatar beside the textarea swaps to `x-anon-avatar` and a caption reads "Posting anonymously. Only you can see this is yours." The same component appears in `x-comment-item` and `x-reply-form`.
 
 ## 8. Chat
 
@@ -189,4 +194,5 @@ Header: left = app mark or back circle, center = screen title (h3) or search, ri
 ## 10. Skeletons and time-ago
 
 - Skeleton = same geometry as the real component in `bg-chip animate-pulse` (grid card, post card, chat row). Show on first load and on `wire:loading` for lists.
+- Infinite scroll: `wire:intersect="loadMore"` on a zero-height sentinel, and a skeleton block while `wire:loading`. `FeedService::page()` returns every row up to the requested batch (`pageSize * batch`), so `loadMore()` only increments the batch and earlier cards stay put — never fetch one page and replace the list.
 - `x-time-ago :at="$post->created_at"`: renders `<time datetime=...>` with the short format and refreshes every 60s via Alpine; the server-rendered value is the fallback.

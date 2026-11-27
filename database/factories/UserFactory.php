@@ -88,6 +88,29 @@ class UserFactory extends Factory
     }
 
     /**
+     * Give the user a four-digit PIN. The model hashes it on assignment.
+     */
+    public function withPin(string $pin = '1234'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'pin_hash' => $pin,
+            'pin_failed_attempts' => 0,
+            'pin_locked_until' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the user's school email has been verified.
+     */
+    public function schoolVerified(string $email = 'student@unilag.edu.ng'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'school_email' => $email,
+            'school_verified_at' => now(),
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

@@ -89,6 +89,7 @@ class MediaService
             $replacement = $user->media()
                 ->where('type', MediaType::Photo)
                 ->where('status', MediaStatus::Approved)
+                ->whereDoesntHave('posts')
                 ->orderBy('sort_order')
                 ->first();
 

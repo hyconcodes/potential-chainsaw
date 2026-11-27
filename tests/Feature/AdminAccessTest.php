@@ -11,6 +11,8 @@ it('sends guests to the login screen', function (string $path) {
     '/admin/settings',
     '/admin/avatars',
     '/admin/schools',
+    '/admin/school-verifications',
+    '/admin/withdrawals',
     '/admin/audit-log',
 ]);
 
@@ -24,6 +26,8 @@ it('forbids members from the admin area', function (string $path) {
     '/admin/settings',
     '/admin/avatars',
     '/admin/schools',
+    '/admin/school-verifications',
+    '/admin/withdrawals',
     '/admin/audit-log',
 ]);
 

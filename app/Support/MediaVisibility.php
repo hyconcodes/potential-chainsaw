@@ -96,6 +96,7 @@ class MediaVisibility
     {
         return $owner->media()
             ->where('status', MediaStatus::Approved)
+            ->whereDoesntHave('posts')
             ->orderByDesc('is_profile_picture')
             ->orderBy('sort_order')
             ->orderBy('id')

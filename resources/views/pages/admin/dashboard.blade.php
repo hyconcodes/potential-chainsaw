@@ -39,10 +39,10 @@ new #[Layout('layouts::admin')] #[Title('Admin')] class extends AdminComponent
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="text-[24px] font-bold leading-tight tracking-tight text-ink">Dashboard</h1>
-            <p class="mt-1 text-[15px] text-muted">Settings, coin plans and private-profile avatars are live.</p>
+            <p class="mt-1 text-[15px] text-muted">Coin plans, security, school verification and payouts are live.</p>
         </div>
 
-        <span class="chip chip-info">Phase 1</span>
+        <span class="chip chip-info">Phase 6</span>
     </div>
 
     <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -102,6 +102,30 @@ new #[Layout('layouts::admin')] #[Title('Admin')] class extends AdminComponent
             <div>
                 <p class="text-[18px] font-semibold text-ink">Avatars</p>
                 <p class="mt-1 text-[14px] leading-relaxed text-muted">The set private members pick from at onboarding.</p>
+            </div>
+            <span class="icon-btn" aria-hidden="true">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m9 6 6 6-6 6" />
+                </svg>
+            </span>
+        </a>
+
+        <a href="{{ route('admin.school-verifications') }}" class="card flex items-start justify-between gap-4 p-5 transition hover:shadow-lift" wire:navigate>
+            <div>
+                <p class="text-[18px] font-semibold text-ink">School verifications</p>
+                <p class="mt-1 text-[14px] leading-relaxed text-muted">Review verified school emails and revoke them.</p>
+            </div>
+            <span class="icon-btn" aria-hidden="true">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m9 6 6 6-6 6" />
+                </svg>
+            </span>
+        </a>
+
+        <a href="{{ route('admin.withdrawals') }}" class="card flex items-start justify-between gap-4 p-5 transition hover:shadow-lift" wire:navigate>
+            <div>
+                <p class="text-[18px] font-semibold text-ink">Withdrawals</p>
+                <p class="mt-1 text-[14px] leading-relaxed text-muted">Toggle payouts, watch the queue and retry failures.</p>
             </div>
             <span class="icon-btn" aria-hidden="true">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">

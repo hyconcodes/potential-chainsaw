@@ -32,9 +32,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('/home', 'pages::home')->name('home');
     Route::livewire('/feed', 'pages::feed')->name('feed.index');
+    Route::livewire('/feed/compose', 'pages::posts.compose')->name('posts.compose');
+    Route::livewire('/posts/{post}', 'pages::posts.show')->name('posts.show');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
     Route::livewire('/chats/{conversation}', 'pages::chats.show')->name('chats.show');
     Route::livewire('/me', 'pages::me')->name('me');
+    Route::livewire('/wallet', 'pages::wallet')->name('wallet');
+    Route::livewire('/settings', 'pages::settings')->name('settings');
 
     Route::livewire('/plans', 'pages::plans')->name('plans');
     Route::livewire('/payments/{payment}/return', 'pages::payments.return')->name('payments.return');
@@ -50,5 +54,7 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/settings', 'pages::admin.settings')->name('settings');
     Route::livewire('/avatars', 'pages::admin.avatars')->name('avatars');
     Route::livewire('/schools', 'pages::admin.schools')->name('schools');
+    Route::livewire('/school-verifications', 'pages::admin.school-verifications')->name('school-verifications');
+    Route::livewire('/withdrawals', 'pages::admin.withdrawals')->name('withdrawals');
     Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');
 });

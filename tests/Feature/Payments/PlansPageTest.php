@@ -4,12 +4,8 @@ use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\User;
-use App\Services\Payments\CheckoutSession;
 use App\Services\Payments\FakeGateway;
 use App\Services\Payments\PaymentGateway;
-use App\Services\Payments\PaymentResult;
-use App\Services\Payments\WebhookEvent;
-use Illuminate\Http\Request;
 use Livewire\Livewire;
 use RuntimeException;
 
@@ -74,22 +70,8 @@ it('shows an error when checkout cannot start', function () {
     $user = User::factory()->create();
     $plan = Plan::factory()->create(['name' => 'Campus Starter']);
 
-    $this->app->instance(PaymentGateway::class, new class implements PaymentGateway
-    {
-        public function createCheckout(Payment $payment): CheckoutSession
-        {
-            throw new RuntimeException('Gateway down.');
-        }
-
-        public function verifyPayment(Payment $payment): PaymentResult
-        {
-            return PaymentResult::failed('down');
-        }
-
-        public function parseWebhook(Request $request): WebhookEvent
-        {
-            throw new RuntimeException('not used');
-        }
+    $this->mock(PaymentGateway::class, function ($mock): void {
+        $mock->shouldReceive('createCheckout')->andThrow(new RuntimeException('Gateway down.'));
     });
 
     $this->actingAs($user);

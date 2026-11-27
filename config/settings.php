@@ -55,6 +55,11 @@ return [
             'description' => 'How many profiles load per page in the grid.',
         ],
 
+        'social' => [
+            'label' => 'Social',
+            'description' => 'Post and comment limits and how many posts load per feed page.',
+        ],
+
     ],
 
     /*
@@ -228,6 +233,51 @@ return [
             'default' => 18,
             'rules' => ['required', 'integer', 'min:3', 'max:60'],
             'help' => 'Profiles loaded per batch in the discovery grid.',
+        ],
+
+        'post_body_max' => [
+            'group' => 'social',
+            'label' => 'Post length',
+            'type' => 'int',
+            'default' => 1000,
+            'rules' => ['required', 'integer', 'min:1', 'max:5000'],
+            'help' => 'Maximum characters in a post or quote-repost.',
+        ],
+
+        'comment_body_max' => [
+            'group' => 'social',
+            'label' => 'Comment length',
+            'type' => 'int',
+            'default' => 500,
+            'rules' => ['required', 'integer', 'min:1', 'max:5000'],
+            'help' => 'Maximum characters in a comment or reply.',
+        ],
+
+        'post_max_images' => [
+            'group' => 'social',
+            'label' => 'Images per post',
+            'type' => 'int',
+            'default' => 4,
+            'rules' => ['required', 'integer', 'min:0', 'max:10'],
+            'help' => 'Largest number of photos attached to one post.',
+        ],
+
+        'post_max_videos' => [
+            'group' => 'social',
+            'label' => 'Videos per post',
+            'type' => 'int',
+            'default' => 1,
+            'rules' => ['required', 'integer', 'min:0', 'max:4'],
+            'help' => 'Largest number of videos attached to one post.',
+        ],
+
+        'feed_page_size' => [
+            'group' => 'social',
+            'label' => 'Feed page size',
+            'type' => 'int',
+            'default' => 10,
+            'rules' => ['required', 'integer', 'min:3', 'max:50'],
+            'help' => 'Posts loaded per batch in the feed and profile post lists.',
         ],
 
     ],

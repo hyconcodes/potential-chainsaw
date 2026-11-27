@@ -20,7 +20,7 @@ it('renders the authenticated shell with the dock', function () {
 it('renders the feed placeholder and the empty chats screen', function () {
     $user = User::factory()->onboarded()->create();
 
-    $this->actingAs($user)->get('/feed')->assertOk()->assertSee('Posts, replies and anonymous voices');
+    $this->actingAs($user)->get('/feed')->assertOk()->assertSee('Be the first to share something with your campus.');
     $this->actingAs($user)->get('/chats')->assertOk()->assertSee('No chats yet');
 });
 
