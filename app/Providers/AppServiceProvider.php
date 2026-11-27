@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Payments\BachsGateway;
+use App\Services\Payments\FakeGateway;
+use App\Services\Payments\PaymentGateway;
 use App\Services\SettingsService;
+use App\Services\WalletService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -14,7 +18,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        if (app()->environment('local') && blank(config('bachs.api_key'))) {
+            config(['bachs.fake' => true]);
+        }
+
         $this->app->singleton(SettingsService::class);
+        $this->app->singleton(WalletService::class);
+
+        $this->app->singleton(FakeGateway::class);
+
+        $this->app->singleton(BachsGateway::class, fn (): BachsGateway => new BachsGateway(
+            baseUrl: (string) config('bachs.base_url'),
+            apiKey: config('bachs.api_key'),
+            webhookSecret: config('bachs.webhook_secret'),
+            currency: (string) config('bachs.currency'),
+            webhookTolerance: (int) config('bachs.webhook_tolerance'),
+            timeout: (int) config('bachs.timeout'),
+        ));
+
+        $this->app->singleton(PaymentGateway::class, fn ($app): PaymentGateway => config('bachs.fake')
+            ? $app->make(FakeGateway::class)
+            : $app->make(BachsGateway::class));
     }
 
     /**

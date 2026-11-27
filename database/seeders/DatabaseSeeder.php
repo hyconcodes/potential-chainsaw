@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Services\WalletService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -20,6 +21,8 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             PlansSeeder::class,
         ]);
+
+        app(WalletService::class)->platformWallet();
 
         $email = env('ADMIN_EMAIL');
         $password = env('ADMIN_PASSWORD');

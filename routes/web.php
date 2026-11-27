@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\BachsWebhookController;
 use App\Http\Controllers\PwaManifestController;
 use Illuminate\Support\Facades\Route;
 
 Route::livewire('/', 'pages::welcome')->name('welcome');
 
 Route::get('/manifest.webmanifest', PwaManifestController::class)->name('pwa.manifest');
+
+Route::post('/payments/bachs/webhook', BachsWebhookController::class)->name('payments.webhook');
 
 Route::middleware('guest')->group(function () {
     Route::livewire('/login', 'pages::login')->name('login');
@@ -20,6 +23,13 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/feed', 'pages::feed')->name('feed.index');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
     Route::livewire('/me', 'pages::me')->name('me');
+
+    Route::livewire('/plans', 'pages::plans')->name('plans');
+    Route::livewire('/payments/{payment}/return', 'pages::payments.return')->name('payments.return');
+
+    if (config('bachs.fake')) {
+        Route::livewire('/payments/fake/{payment}', 'pages::payments.fake-checkout')->name('payments.fake.checkout');
+    }
 
     Route::post('/logout', LogoutController::class)->name('logout');
 });

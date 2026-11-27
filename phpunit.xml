@@ -22,6 +22,9 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="BACHS_FAKE" value="true"/>
+        <env name="BACHS_API_KEY" value="sk_sandbox_test"/>
+        <env name="BACHS_WEBHOOK_SECRET" value="whsec_test"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
