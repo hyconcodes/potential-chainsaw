@@ -4,6 +4,7 @@
         ['route' => 'admin.plans', 'label' => 'Plans', 'icon' => 'coin'],
         ['route' => 'admin.settings', 'label' => 'Settings', 'icon' => 'sliders'],
         ['route' => 'admin.avatars', 'label' => 'Avatars', 'icon' => 'image'],
+        ['route' => 'admin.schools', 'label' => 'Schools', 'icon' => 'school'],
         ['route' => 'admin.audit-log', 'label' => 'Audit log', 'icon' => 'list'],
     ];
 @endphp
@@ -46,6 +47,10 @@
                                 <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
                                 <circle cx="9" cy="10" r="1.75" />
                                 <path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L20 17" />
+                                @break
+                            @case('school')
+                                <path d="m12 3.5 9 4.5-9 4.5-9-4.5 9-4.5Z" />
+                                <path d="M7 10.5V16c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-5.5" />
                                 @break
                             @case('list')
                                 <path d="M8 6h12M8 12h12M8 18h12" />

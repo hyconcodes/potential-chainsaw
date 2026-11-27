@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SettingsSeeder::class,
             PlansSeeder::class,
+            SchoolsSeeder::class,
         ]);
 
         app(WalletService::class)->platformWallet();
@@ -35,6 +36,7 @@ class DatabaseSeeder extends Seeder
             ['email' => $email],
             [
                 'name' => env('ADMIN_NAME', 'Administrator'),
+                'username' => env('ADMIN_USERNAME', 'admin'),
                 'password' => $password,
                 'email_verified_at' => now(),
                 'role' => UserRole::Admin,

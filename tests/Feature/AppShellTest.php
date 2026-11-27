@@ -3,37 +3,60 @@
 use App\Models\User;
 
 it('renders the authenticated shell with the dock', function () {
-    $user = User::factory()->create(['name' => 'Amaka Obi']);
+    $user = User::factory()->onboarded()->create([
+        'name' => 'Amaka Obi',
+        'username' => 'amaka',
+    ]);
 
     $this->actingAs($user)
         ->get('/home')
         ->assertOk()
-        ->assertSee('Hey, Amaka')
+        ->assertSee('Hey, amaka')
         ->assertSee('aria-label="Main"', false)
         ->assertSee(route('feed.index'), false)
         ->assertSee(route('chats.index'), false);
 });
 
 it('renders the feed and chats placeholders', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->onboarded()->create();
 
     $this->actingAs($user)->get('/feed')->assertOk()->assertSee('Posts, replies and anonymous voices');
     $this->actingAs($user)->get('/chats')->assertOk()->assertSee('Your conversations will live here');
 });
 
 it('shows the signed-in member on the me screen', function () {
-    $user = User::factory()->create(['name' => 'Chidi Nwosu']);
+    $user = User::factory()->onboarded()->create([
+        'name' => 'Chidi Nwosu',
+        'username' => 'chidi',
+    ]);
 
     $this->actingAs($user)
         ->get('/me')
         ->assertOk()
-        ->assertSee('Chidi Nwosu')
+        ->assertSee('chidi')
         ->assertSee($user->email)
         ->assertSee('Member');
 });
 
+it('points an administrator without a member profile at the admin area', function () {
+    $admin = User::factory()->admin()->create(['username' => 'admin']);
+
+    $this->actingAs($admin)
+        ->get('/home')
+        ->assertOk()
+        ->assertSee('Admin dashboard')
+        ->assertSee(route('admin.dashboard'), false)
+        ->assertDontSee(route('profiles.show', 'admin'), false);
+
+    $this->actingAs($admin)
+        ->get('/me')
+        ->assertOk()
+        ->assertSee('aria-label="Admin dashboard"', false)
+        ->assertSee(route('admin.dashboard'), false);
+});
+
 it('only reveals admin navigation to administrators', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->onboarded()->create())
         ->get('/home')
         ->assertDontSee('/admin', false);
 

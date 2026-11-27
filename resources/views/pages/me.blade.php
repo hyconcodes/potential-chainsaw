@@ -1,31 +1,153 @@
 <?php
 
+use App\Models\Media;
+use App\Services\MediaService;
+use App\Support\MediaVisibility;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Me')] class extends Component
 {
-    //
+    /**
+     * The signed-in member, freshly loaded so the page reacts to edits.
+     */
+    #[Computed]
+    public function user(): \App\Models\User
+    {
+        return auth()->user()->fresh(['profile.school', 'profile.avatar', 'wallet']);
+    }
+
+    #[Computed]
+    public function profile(): ?\App\Models\Profile
+    {
+        return $this->user->profile;
+    }
+
+    /**
+     * @return Collection<int, Media>
+     */
+    #[Computed]
+    public function media(): Collection
+    {
+        return app(MediaVisibility::class)->approvedMedia($this->user);
+    }
+
+    public function makeProfilePicture(int $mediaId, MediaService $media): void
+    {
+        $item = Media::query()->findOrFail($mediaId);
+
+        $media->setProfilePicture($this->user, $item);
+
+        unset($this->user, $this->media);
+
+        $this->dispatch('toast', message: 'Profile picture updated.');
+    }
 };
 ?>
 
 <div>
-    <header class="flex h-14 items-center px-4 pt-safe">
+    <header class="flex h-14 items-center justify-between px-4 pt-safe">
         <x-brand-mark :size="36" :with-name="true" />
+
+        <a
+            href="{{ $this->user->isAdmin() ? route('admin.dashboard') : route('profiles.show', $this->user->username) }}"
+            class="icon-btn"
+            aria-label="{{ $this->user->isAdmin() ? 'Admin dashboard' : 'View my profile' }}"
+            wire:navigate
+        >
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12h16M13 5l7 7-7 7" />
+            </svg>
+        </a>
     </header>
 
     <section class="wash px-6 pb-8 pt-2">
-        <div class="grid size-20 place-items-center rounded-pill bg-brand-soft text-[28px] font-bold text-brand-soft-ink" aria-hidden="true">
-            {{ mb_substr(auth()->user()->name, 0, 1) }}
+        <div class="flex items-center gap-4">
+            <x-user-avatar :user="$this->user" :size="80" />
+
+            <div class="min-w-0">
+                <h1 class="truncate text-[24px] font-bold leading-tight tracking-tight text-ink">&#64;{{ $this->user->username }}</h1>
+                <p class="mt-1 truncate text-[15px] text-muted">{{ $this->user->email }}</p>
+            </div>
         </div>
 
-        <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-tight text-ink">{{ auth()->user()->name }}</h1>
-        <p class="mt-1 text-[15px] text-muted">{{ auth()->user()->email }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <span class="chip">{{ $this->user->role->label() }}</span>
 
-        <span class="chip mt-3">{{ auth()->user()->role->label() }}</span>
+            @if ($this->profile)
+                <span class="chip">{{ $this->profile->visibility?->label() ?? 'Profile hidden' }}</span>
+
+                @if ($this->profile->school)
+                    <span class="chip">{{ $this->profile->school->name }}</span>
+                @endif
+            @endif
+        </div>
     </section>
 
     <main class="space-y-3 px-4 pt-4">
+        @if ($this->profile)
+            <a href="{{ route('profiles.show', $this->user->username) }}" class="card flex items-center gap-4 p-5" wire:navigate>
+                <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">
+                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path d="M5 20a7 7 0 0 1 14 0" />
+                    </svg>
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-[18px] font-semibold text-ink">Your profile</h2>
+                    <p class="mt-1 text-[14px] text-muted">
+                        @if ($this->profile->isPrivate())
+                            Private. People see your avatar until they unlock you.
+                        @elseif ($this->profile->isPublic())
+                            Public. Your photos are visible to everyone.
+                        @else
+                            Your visibility is not set. Finish onboarding to choose.
+                        @endif
+                    </p>
+                </div>
+
+                <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 6 6 6-6 6" />
+                </svg>
+            </a>
+
+            <div class="card p-5">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-[18px] font-semibold text-ink">Photos</h2>
+                    <span class="chip">{{ $this->media->count() }}</span>
+                </div>
+
+                @if ($this->media->isEmpty())
+                    <p class="mt-2 text-[14px] leading-relaxed text-muted">
+                        No approved media yet. Add photos from your profile page.
+                    </p>
+                @else
+                    <div class="mt-4 grid grid-cols-3 gap-2">
+                        @foreach ($this->media as $item)
+                            <div class="relative aspect-square overflow-hidden rounded-tile bg-chip">
+                                <x-user-media :media="$item" class="size-full" />
+
+                                @if ($item->is_profile_picture)
+                                    <span class="absolute left-1.5 top-1.5 rounded-pill bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink">Profile</span>
+                                @elseif ($item->isPhoto())
+                                    <button
+                                        type="button"
+                                        class="absolute bottom-1.5 left-1.5 rounded-pill bg-white/90 px-2 py-1 text-[10px] font-bold text-ink"
+                                        wire:click="makeProfilePicture({{ $item->id }})"
+                                    >
+                                        Make profile
+                                    </button>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
+
         <a href="{{ route('plans') }}" class="card flex items-center gap-4 p-5" wire:navigate>
             <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-coin-soft text-coin-ink" aria-hidden="true">
                 <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -37,7 +159,7 @@ new #[Title('Me')] class extends Component
             <div class="min-w-0 flex-1">
                 <h2 class="text-[18px] font-semibold text-ink">Coins and plans</h2>
                 <p class="mt-1 text-[14px] text-muted">
-                    {{ number_format(auth()->user()->wallet?->total() ?? 0) }} coins in your wallet
+                    {{ number_format($this->user->wallet?->total() ?? 0) }} coins in your wallet
                 </p>
             </div>
 
@@ -45,13 +167,6 @@ new #[Title('Me')] class extends Component
                 <path d="m9 6 6 6-6 6" />
             </svg>
         </a>
-
-        <div class="card p-5">
-            <h2 class="text-[18px] font-semibold text-ink">Your profile</h2>
-            <p class="mt-2 text-[15px] leading-relaxed text-muted">
-                Photos, your bio and privacy settings arrive with onboarding. For now your account is ready to go.
-            </p>
-        </div>
 
         <form method="POST" action="{{ route('logout') }}">
             @csrf

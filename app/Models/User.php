@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,9 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -46,6 +46,24 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasOne<Profile, $this>
+     */
+    public function profile(): HasOne
+    {
+        return $this->hasOne(Profile::class);
+    }
+
+    public function isOnboarded(): bool
+    {
+        return $this->profile?->isOnboarded() ?? false;
+    }
+
+    public function age(): ?int
+    {
+        return $this->profile?->age();
+    }
+
+    /**
      * @return HasOne<Wallet, $this>
      */
     public function wallet(): HasOne
@@ -59,5 +77,65 @@ class User extends Authenticatable
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * @return HasMany<Media, $this>
+     */
+    public function media(): HasMany
+    {
+        return $this->hasMany(Media::class);
+    }
+
+    /**
+     * @return HasMany<Block, $this>
+     */
+    public function blocksMade(): HasMany
+    {
+        return $this->hasMany(Block::class, 'blocker_id');
+    }
+
+    /**
+     * @return HasMany<Block, $this>
+     */
+    public function blocksReceived(): HasMany
+    {
+        return $this->hasMany(Block::class, 'blocked_id');
+    }
+
+    /**
+     * @return HasMany<ProfileUnlock, $this>
+     */
+    public function unlocksMade(): HasMany
+    {
+        return $this->hasMany(ProfileUnlock::class, 'viewer_id');
+    }
+
+    /**
+     * @return HasMany<ProfileUnlock, $this>
+     */
+    public function unlocksReceived(): HasMany
+    {
+        return $this->hasMany(ProfileUnlock::class, 'owner_id');
+    }
+
+    public function hasBlocked(User $other): bool
+    {
+        return $this->blocksMade()->where('blocked_id', $other->getKey())->exists();
+    }
+
+    public function isBlockedBy(User $other): bool
+    {
+        return $this->blocksReceived()->where('blocker_id', $other->getKey())->exists();
+    }
+
+    public function isBlockedWith(User $other): bool
+    {
+        return $this->hasBlocked($other) || $this->isBlockedBy($other);
+    }
+
+    public function hasUnlocked(User $owner): bool
+    {
+        return $this->unlocksMade()->where('owner_id', $owner->getKey())->exists();
     }
 }

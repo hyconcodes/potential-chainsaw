@@ -43,6 +43,20 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
         RateLimiter::clear($throttleKey);
         session()->regenerate();
 
+        $user = Auth::user();
+
+        if (! $user->hasVerifiedEmail()) {
+            $this->redirect(route('verification.notice'), navigate: true);
+
+            return;
+        }
+
+        if (! $user->isAdmin() && ! $user->isOnboarded()) {
+            $this->redirect(route('onboarding'), navigate: true);
+
+            return;
+        }
+
         $this->redirectIntended('/home', navigate: true);
     }
 

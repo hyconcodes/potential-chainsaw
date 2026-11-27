@@ -2,7 +2,10 @@
 
 namespace Database\Factories;
 
+use App\Enums\Gender;
 use App\Enums\UserRole;
+use App\Models\Avatar;
+use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -27,6 +30,7 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'username' => Str::lower(fake()->unique()->userName()),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
@@ -42,7 +46,34 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'role' => UserRole::Admin,
+            'username' => 'admin'.fake()->unique()->numerify('####'),
         ]);
+    }
+
+    /**
+     * Give the user a finished profile so app screens treat them as onboarded.
+     */
+    public function onboarded(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->profile()->doesntExist()) {
+                Profile::factory()->for($user)->create();
+            }
+        });
+    }
+
+    /**
+     * Give the user a finished private profile with a chosen avatar.
+     */
+    public function privateProfile(Gender $gender = Gender::Female): static
+    {
+        return $this->afterCreating(function (User $user) use ($gender): void {
+            if ($user->profile()->doesntExist()) {
+                Profile::factory()->for($user)->private()->forGender($gender)->create([
+                    'avatar_id' => Avatar::factory()->forGender($gender),
+                ]);
+            }
+        });
     }
 
     /**

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\BachsWebhookController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PwaManifestController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,16 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::livewire('/verify-email', 'pages::verify-email')->name('verification.notice');
+    Route::post('/logout', LogoutController::class)->name('logout');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::livewire('/onboarding', 'pages::onboarding')->name('onboarding');
+    Route::livewire('/u/{username}', 'pages::profiles.show')->name('profiles.show');
+
+    Route::get('/media/{media}', MediaController::class)->name('media.show');
+
     Route::livewire('/home', 'pages::home')->name('home');
     Route::livewire('/feed', 'pages::feed')->name('feed.index');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
@@ -30,8 +41,6 @@ Route::middleware('auth')->group(function () {
     if (config('bachs.fake')) {
         Route::livewire('/payments/fake/{payment}', 'pages::payments.fake-checkout')->name('payments.fake.checkout');
     }
-
-    Route::post('/logout', LogoutController::class)->name('logout');
 });
 
 Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -39,5 +48,6 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/plans', 'pages::admin.plans')->name('plans');
     Route::livewire('/settings', 'pages::admin.settings')->name('settings');
     Route::livewire('/avatars', 'pages::admin.avatars')->name('avatars');
+    Route::livewire('/schools', 'pages::admin.schools')->name('schools');
     Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');
 });

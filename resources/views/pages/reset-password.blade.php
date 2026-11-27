@@ -63,6 +63,20 @@ new #[Layout('layouts::guest')] #[Title('Choose a new password')] class extends 
 
         session()->regenerate();
 
+        $user = Auth::user();
+
+        if (! $user->hasVerifiedEmail()) {
+            $this->redirect(route('verification.notice'), navigate: true);
+
+            return;
+        }
+
+        if (! $user->isAdmin() && ! $user->isOnboarded()) {
+            $this->redirect(route('onboarding'), navigate: true);
+
+            return;
+        }
+
         $this->redirect('/home', navigate: true);
     }
 };
