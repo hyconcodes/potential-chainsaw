@@ -4,11 +4,16 @@ namespace App\Services;
 
 use App\Models\Follow;
 use App\Models\User;
+use App\Notifications\NewFollowerNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 
 class FollowService
 {
+    public function __construct(
+        private readonly NotificationService $notifications,
+    ) {}
+
     /**
      * Follow or unfollow instantly. Returns the new following state.
      */
@@ -45,6 +50,8 @@ class FollowService
         } catch (UniqueConstraintViolationException) {
             // Another request won the race; the member is following either way.
         }
+
+        $this->notifications->send($target, new NewFollowerNotification($actor));
 
         return true;
     }

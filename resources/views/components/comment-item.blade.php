@@ -4,6 +4,7 @@
     $viewer = auth()->user();
     $liked = (bool) ($comment->liked_by_viewer ?? false);
     $canDelete = $viewer !== null && ($comment->isOwnedBy($viewer) || $viewer->isAdmin());
+    $canReport = $viewer !== null && ! $viewer->isAdmin() && ! $comment->isOwnedBy($viewer);
     $replies = $comment->replies;
     $visibleReplies = $expanded ? $replies : $replies->take(2);
     $hiddenCount = max(0, $replies->count() - $visibleReplies->count());
@@ -56,6 +57,16 @@
                 class="flex h-10 items-center rounded-pill px-2 text-[13px] font-semibold text-danger"
             >
                 Delete
+            </button>
+        @endif
+
+        @if ($canReport)
+            <button
+                type="button"
+                wire:click="openReport('comment', {{ $comment->getKey() }})"
+                class="flex h-10 items-center rounded-pill px-2 text-[13px] font-semibold text-muted"
+            >
+                Report
             </button>
         @endif
     </div>

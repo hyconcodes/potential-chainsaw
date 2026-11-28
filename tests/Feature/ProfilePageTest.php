@@ -123,6 +123,7 @@ it('stores a report with the chosen reason', function () {
     $this->actingAs($viewer);
 
     Livewire::test('pages::profiles.show', ['username' => 'amaka'])
+        ->call('openReport', 'user', $owner->getKey())
         ->set('reportReason', ReportReason::Harassment->value)
         ->set('reportDetails', 'They kept sending rude messages.')
         ->call('submitReport')
@@ -145,6 +146,7 @@ it('requires a reason for a report', function () {
     $this->actingAs($viewer);
 
     Livewire::test('pages::profiles.show', ['username' => 'amaka'])
+        ->call('openReport', 'user', $owner->getKey())
         ->call('submitReport')
         ->assertHasErrors(['reportReason']);
 
@@ -157,9 +159,12 @@ it('does not let a member report themselves', function () {
     $this->actingAs($user);
 
     Livewire::test('pages::profiles.show', ['username' => 'amaka'])
+        ->call('openReport', 'user', $user->getKey())
         ->set('reportReason', ReportReason::Spam->value)
         ->call('submitReport')
-        ->assertStatus(403);
+        ->assertHasErrors(['reportReason']);
+
+    expect(Report::query()->count())->toBe(0);
 });
 
 it('blocks a member and removes both profiles from view', function () {

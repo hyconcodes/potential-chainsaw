@@ -16,6 +16,10 @@
         <link rel="icon" href="/icons/icon-192.png" type="image/png">
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 
+        @if (filled(config('webpush.vapid.public_key')))
+            <meta name="vapid-public-key" content="{{ config('webpush.vapid.public_key') }}">
+        @endif
+
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -32,6 +36,8 @@
         <x-bottom-dock />
 
         <x-toast />
+
+        <x-push-prompt :auto="session('push-prompt', false)" />
 
         @livewireScripts
     </body>

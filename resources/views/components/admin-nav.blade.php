@@ -1,6 +1,8 @@
 @php
     $links = [
         ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'grid'],
+        ['route' => 'admin.reports', 'label' => 'Reports', 'icon' => 'flag'],
+        ['route' => 'admin.users', 'label' => 'Users', 'icon' => 'users'],
         ['route' => 'admin.plans', 'label' => 'Plans', 'icon' => 'coin'],
         ['route' => 'admin.settings', 'label' => 'Settings', 'icon' => 'sliders'],
         ['route' => 'admin.avatars', 'label' => 'Avatars', 'icon' => 'image'],
@@ -66,6 +68,13 @@
                                 @break
                             @case('bank')
                                 <path d="M4 9.5 12 4l8 5.5M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7M4 20h16" />
+                                @break
+                            @case('flag')
+                                <path d="M5 21V4M5 4h11l-1.5 4L16 12H5" />
+                                @break
+                            @case('users')
+                                <circle cx="9" cy="8" r="3.5" />
+                                <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 14a5.5 5.5 0 0 1 4 5.5" />
                                 @break
                         @endswitch
                     </svg>

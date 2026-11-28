@@ -10,6 +10,7 @@ use App\Exceptions\WithdrawalException;
 use App\Models\BankAccount;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Notifications\WithdrawalStatusNotification;
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PayoutResult;
 use App\Services\Payments\WebhookEvent;
@@ -25,6 +26,7 @@ class WithdrawalService
         private readonly PaymentGateway $gateway,
         private readonly PinService $pins,
         private readonly BankAccountService $bankAccounts,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -287,7 +289,9 @@ class WithdrawalService
 
     public function markPaid(Withdrawal $withdrawal, PayoutResult $result): Withdrawal
     {
-        DB::transaction(function () use ($withdrawal, $result): void {
+        $changed = false;
+
+        DB::transaction(function () use ($withdrawal, $result, &$changed): void {
             $locked = Withdrawal::query()
                 ->whereKey($withdrawal->getKey())
                 ->lockForUpdate()
@@ -323,6 +327,8 @@ class WithdrawalService
                 'processed_at' => now(),
             ])->save();
 
+            $changed = true;
+
             if ($locked->fee_coins > 0) {
                 $this->wallets->credit(
                     $this->wallets->platformWallet(),
@@ -338,12 +344,21 @@ class WithdrawalService
 
         $withdrawal->refresh();
 
+        if ($changed) {
+            $this->notifications->send(
+                $withdrawal->user,
+                new WithdrawalStatusNotification(WithdrawalStatus::Paid),
+            );
+        }
+
         return $withdrawal;
     }
 
     public function markFailed(Withdrawal $withdrawal, string $reason, ?PayoutResult $result = null): Withdrawal
     {
-        DB::transaction(function () use ($withdrawal, $reason, $result): void {
+        $changed = false;
+
+        DB::transaction(function () use ($withdrawal, $reason, $result, &$changed): void {
             $locked = Withdrawal::query()
                 ->whereKey($withdrawal->getKey())
                 ->lockForUpdate()
@@ -370,9 +385,18 @@ class WithdrawalService
                 'failure_reason' => $reason,
                 'processed_at' => now(),
             ])->save();
+
+            $changed = true;
         });
 
         $withdrawal->refresh();
+
+        if ($changed) {
+            $this->notifications->send(
+                $withdrawal->user,
+                new WithdrawalStatusNotification(WithdrawalStatus::Failed),
+            );
+        }
 
         return $withdrawal;
     }

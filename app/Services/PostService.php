@@ -6,6 +6,8 @@ use App\Models\Comment;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\User;
+use App\Notifications\NewCommentNotification;
+use App\Notifications\PostLikedNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +20,7 @@ class PostService
 {
     public function __construct(
         private readonly SettingsService $settings,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -90,6 +93,20 @@ class PostService
             // The member already liked it from another request.
         }
 
+        $likeable->loadMissing('user');
+        $owner = $likeable->user;
+
+        if ($owner !== null && ! $owner->is($actor)) {
+            $post = $likeable instanceof Post ? $likeable : $likeable->post;
+
+            if ($post !== null) {
+                $this->notifications->send(
+                    $owner,
+                    new PostLikedNotification($post, comment: $likeable instanceof Comment),
+                );
+            }
+        }
+
         return true;
     }
 
@@ -124,7 +141,7 @@ class PostService
             }
         }
 
-        return Comment::query()->create([
+        $comment = Comment::query()->create([
             'post_id' => $post->getKey(),
             'user_id' => $author->getKey(),
             'parent_id' => $target !== null ? ($target->parent_id ?? $target->getKey()) : null,
@@ -133,6 +150,15 @@ class PostService
             'is_anonymous' => $anonymous,
             'anon_name' => $anonymous ? $this->freshAnonName() : null,
         ]);
+
+        $post->loadMissing('user');
+        $recipient = $target?->user ?? $post->user;
+
+        if ($recipient !== null && ! $recipient->is($author)) {
+            $this->notifications->send($recipient, new NewCommentNotification($post, $target !== null));
+        }
+
+        return $comment;
     }
 
     public function deleteComment(User $actor, Comment $comment): void

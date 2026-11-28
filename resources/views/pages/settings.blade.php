@@ -430,6 +430,8 @@ new #[Title('Settings')] class extends Component
             @endif
         </section>
 
+        <x-push-settings />
+
         <section class="card p-5">
             <div class="flex items-start justify-between gap-3">
                 <div>

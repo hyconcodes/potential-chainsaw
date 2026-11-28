@@ -1,16 +1,14 @@
 <?php
 
-use App\Enums\ReportReason;
-use App\Enums\ReportStatus;
 use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\ProfileLockedException;
 use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesReports;
 use App\Models\Block;
 use App\Models\Comment;
 use App\Models\Conversation;
 use App\Models\Post;
-use App\Models\Report;
 use App\Models\User;
 use App\Services\ChatService;
 use App\Services\FeedService;
@@ -19,12 +17,13 @@ use App\Services\PostService;
 use App\Services\UnlockService;
 use App\Support\Media\ProfileView;
 use App\Support\MediaVisibility;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component
 {
+    use HandlesReports;
+
     public int $profileUserId = 0;
 
     public string $tab = 'about';
@@ -35,16 +34,16 @@ new class extends Component
 
     public ?int $unlockUserId = null;
 
-    public string $reportReason = '';
-
-    public string $reportDetails = '';
-
     public function mount(string $username): void
     {
         $user = User::query()->where('username', $username)->firstOrFail();
         $viewer = auth()->user();
 
         if (! $viewer->is($user) && $viewer->isBlockedWith($user)) {
+            abort(404);
+        }
+
+        if (! $viewer->is($user) && ! $viewer->isAdmin() && ! $user->isActive()) {
             abort(404);
         }
 
@@ -300,34 +299,6 @@ new class extends Component
 
         $this->dispatch('close-sheet');
         $this->dispatch('toast', message: 'Profile unlocked.');
-    }
-
-    public function submitReport(): void
-    {
-        abort_if($this->isSelf, 403);
-
-        $this->validate([
-            'reportReason' => ['required', Rule::enum(ReportReason::class)],
-            'reportDetails' => ['nullable', 'string', 'max:500'],
-        ], [
-            'reportReason.required' => 'Choose a reason.',
-        ]);
-
-        $report = new Report([
-            'reporter_id' => auth()->id(),
-            'reason' => $this->reportReason,
-            'details' => $this->reportDetails !== '' ? $this->reportDetails : null,
-            'status' => ReportStatus::Open,
-        ]);
-
-        $report->reportable()->associate($this->profileUser);
-        $report->save();
-
-        unset($this->profileUser);
-
-        $this->reset('reportReason', 'reportDetails');
-        $this->dispatch('close-sheet');
-        $this->dispatch('toast', message: 'Report sent. Thanks for keeping the campus safe.');
     }
 
     public function block(): void
@@ -735,7 +706,7 @@ new class extends Component
     @unless ($this->isSelf)
         <x-sheet name="actions" title="More actions">
             <div class="mt-4 space-y-2">
-                <button type="button" class="flex h-12 w-full items-center gap-3 rounded-pill px-4 text-left text-[15px] font-medium text-ink transition hover:bg-surface" x-on:click="$dispatch('close-sheet'); $dispatch('open-sheet', { name: 'report' })">
+                <button type="button" class="flex h-12 w-full items-center gap-3 rounded-pill px-4 text-left text-[15px] font-medium text-ink transition hover:bg-surface" wire:click="openReport('user', {{ $profileUserId }})">
                     <svg class="size-5 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 9v4M12 17v.5" />
                         <path d="M10.3 4.2 3.4 16.4A2 2 0 0 0 5.2 19.4h13.6a2 2 0 0 0 1.8-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
@@ -758,29 +729,6 @@ new class extends Component
             </div>
         </x-sheet>
 
-        <x-sheet name="report" title="Report profile">
-            <p class="mt-2 text-[14px] leading-relaxed text-muted">Tell us what is wrong. Reports are private and reviewed by the team.</p>
-
-            <form wire:submit="submitReport" class="mt-4 space-y-3">
-                <div class="space-y-2" role="radiogroup" aria-label="Reason">
-                    @foreach (\App\Enums\ReportReason::options() as $reason)
-                        <label class="flex cursor-pointer items-center gap-3 rounded-card bg-surface px-4 py-3 text-[14px]">
-                            <input type="radio" wire:model="reportReason" value="{{ $reason['value'] }}" class="size-4 border-line text-accent focus:ring-accent">
-                            <span class="font-medium text-ink">{{ $reason['label'] }}</span>
-                        </label>
-                    @endforeach
-                </div>
-
-                @error('reportReason') <p class="text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-
-                <textarea wire:model="reportDetails" rows="3" maxlength="500" class="field field-area" placeholder="Anything else we should know? (optional)"></textarea>
-                @error('reportDetails') <p class="text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-
-                <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="submitReport">
-                    <span wire:loading.remove wire:target="submitReport">Send report</span>
-                    <span wire:loading wire:target="submitReport">Sending&hellip;</span>
-                </x-ui.button>
-            </form>
-        </x-sheet>
+        <x-report-sheet />
     @endunless
 </div>

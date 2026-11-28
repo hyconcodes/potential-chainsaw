@@ -32,6 +32,8 @@ class DiscoveryService
             ->with(['profile.school', 'profile.avatar', 'profile.profilePicture'])
             ->where('users.id', '!=', $viewer->getKey())
             ->where('users.role', UserRole::User->value)
+            ->whereNull('users.suspended_at')
+            ->whereNull('users.banned_at')
             ->whereNotNull('profiles.onboarded_at')
             ->whereNotNull('profiles.visibility')
             ->whereNotExists(function ($query) use ($viewer): void {

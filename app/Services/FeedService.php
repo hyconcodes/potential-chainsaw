@@ -146,6 +146,9 @@ class FeedService
                     'media',
                 ]),
             ])
+            ->whereHas('user', fn (Builder $query) => $query
+                ->whereNull('suspended_at')
+                ->whereNull('banned_at'))
             ->withCount(['likes', 'comments', 'reposts'])
             ->when($viewer !== null, fn (Builder $query) => $query->withExists([
                 'likes as liked_by_viewer' => fn ($likes) => $likes->where('user_id', $viewer->getKey()),

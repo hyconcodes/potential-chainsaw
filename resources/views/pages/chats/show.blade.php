@@ -3,6 +3,7 @@
 use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesReports;
 use App\Models\Block;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -15,6 +16,8 @@ use Livewire\Component;
 
 new #[Title('Chat')] class extends Component
 {
+    use HandlesReports;
+
     public int $conversationId = 0;
 
     public string $body = '';
@@ -125,6 +128,7 @@ new #[Title('Chat')] class extends Component
         unset($this->messages, $this->walletBalance);
 
         $this->dispatch('message-sent');
+        $this->dispatch('push-prompt');
     }
 
     /**
@@ -224,6 +228,7 @@ new #[Title('Chat')] class extends Component
                             :message="$message"
                             :own="(int) $message->sender_id === (int) $this->viewer->getKey()"
                             :last-in-group="$lastInGroup"
+                            :reportable="(int) $message->sender_id !== (int) $this->viewer->getKey()"
                         />
                     </div>
                 @endif
@@ -317,4 +322,6 @@ new #[Title('Chat')] class extends Component
             </button>
         </div>
     </x-sheet>
+
+    <x-report-sheet />
 </div>

@@ -25,6 +25,12 @@ new #[Title('Me')] class extends Component
         return $this->user->profile;
     }
 
+    #[Computed]
+    public function unreadNotifications(): int
+    {
+        return $this->user->unreadNotifications()->count();
+    }
+
     /**
      * @return Collection<int, Media>
      */
@@ -147,6 +153,26 @@ new #[Title('Me')] class extends Component
                 @endif
             </div>
         @endif
+
+        <a href="{{ route('notifications.index') }}" class="card flex items-center gap-4 p-5" wire:navigate>
+            <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">
+                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+                    <path d="M10.5 19a2 2 0 0 0 3 0" />
+                </svg>
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 class="text-[18px] font-semibold text-ink">Notifications</h2>
+                <p class="mt-1 text-[14px] text-muted">
+                    {{ $this->unreadNotifications > 0 ? $this->unreadNotifications.' unread' : 'You are all caught up' }}
+                </p>
+            </div>
+
+            <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+            </svg>
+        </a>
 
         <a href="{{ route('wallet') }}" class="card flex items-center gap-4 p-5" wire:navigate>
             <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">

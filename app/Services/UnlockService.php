@@ -8,6 +8,7 @@ use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\SubscriptionRequiredException;
 use App\Models\ProfileUnlock;
 use App\Models\User;
+use App\Notifications\ProfileUnlockedNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -17,6 +18,7 @@ class UnlockService
     public function __construct(
         private readonly WalletService $wallets,
         private readonly SettingsService $settings,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -56,7 +58,7 @@ class UnlockService
         $ownerShare = $price - $adminFee;
 
         try {
-            return DB::transaction(function () use ($viewer, $owner, $price, $adminFee, $ownerShare): ProfileUnlock {
+            $unlock = DB::transaction(function () use ($viewer, $owner, $price, $adminFee, $ownerShare): ProfileUnlock {
                 $unlock = ProfileUnlock::query()->create([
                     'viewer_id' => $viewer->getKey(),
                     'owner_id' => $owner->getKey(),
@@ -112,6 +114,10 @@ class UnlockService
         } catch (UniqueConstraintViolationException) {
             return $this->existing($viewer, $owner) ?? throw new InvalidArgumentException('The unlock could not be completed.');
         }
+
+        $this->notifications->send($owner, new ProfileUnlockedNotification);
+
+        return $unlock;
     }
 
     public function existing(User $viewer, User $owner): ?ProfileUnlock

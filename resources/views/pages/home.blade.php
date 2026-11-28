@@ -213,6 +213,8 @@ new #[Title('Discover')] class extends Component
             return;
         }
 
+        session()->flash('push-prompt', true);
+
         $this->redirect(route('chats.show', $conversation), navigate: true);
     }
 
@@ -268,6 +270,9 @@ new #[Title('Discover')] class extends Component
         }
 
         $this->dispatch('close-sheet');
+
+        session()->flash('push-prompt', true);
+
         $this->redirect(route('chats.show', $conversation), navigate: true);
     }
 
@@ -303,6 +308,8 @@ new #[Title('Discover')] class extends Component
             <a href="{{ route('plans') }}" wire:navigate aria-label="Your coins">
                 <x-coin-pill :amount="$this->walletBalance" />
             </a>
+
+            <x-notification-bell />
 
             <a
                 href="{{ $this->user->isAdmin() ? route('admin.dashboard') : route('profiles.show', $this->user->username) }}"

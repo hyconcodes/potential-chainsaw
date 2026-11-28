@@ -3,6 +3,7 @@
 use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesReports;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\FeedService;
@@ -16,6 +17,8 @@ use Livewire\Component;
 
 new #[Title('Feed')] class extends Component
 {
+    use HandlesReports;
+
     public string $tab = 'for_you';
 
     public int $batch = 1;
@@ -194,6 +197,8 @@ new #[Title('Feed')] class extends Component
                 <x-coin-pill :amount="$this->walletBalance" />
             </a>
 
+            <x-notification-bell />
+
             <a
                 href="{{ route('profiles.show', $this->viewer->username) }}"
                 class="icon-btn"
@@ -301,4 +306,6 @@ new #[Title('Feed')] class extends Component
             :has-subscribed="$this->viewer->hasSubscribed()"
         />
     @endif
+
+    <x-report-sheet />
 </div>

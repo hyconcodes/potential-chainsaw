@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 #[Fillable([
     'name',
@@ -25,12 +26,15 @@ use Illuminate\Notifications\Notifiable;
     'pin_locked_until',
     'school_email',
     'school_verified_at',
+    'warned_at',
+    'suspended_at',
+    'banned_at',
 ])]
 #[Hidden(['password', 'remember_token', 'pin_hash'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -48,6 +52,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'pin_failed_attempts' => 'integer',
             'pin_locked_until' => 'datetime',
             'school_verified_at' => 'datetime',
+            'warned_at' => 'datetime',
+            'suspended_at' => 'datetime',
+            'banned_at' => 'datetime',
             'role' => UserRole::class,
         ];
     }
@@ -70,6 +77,24 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSchoolVerified(): bool
     {
         return $this->school_verified_at !== null;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null;
+    }
+
+    /**
+     * Suspended and banned accounts keep their data but cannot use the app.
+     */
+    public function isActive(): bool
+    {
+        return ! $this->isSuspended() && ! $this->isBanned();
     }
 
     /**

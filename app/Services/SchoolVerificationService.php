@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Enums\OtpPurpose;
 use App\Models\User;
+use App\Notifications\SchoolVerificationNotification;
 use InvalidArgumentException;
 
 class SchoolVerificationService
 {
-    public function __construct(private readonly OtpService $otp) {}
+    public function __construct(
+        private readonly OtpService $otp,
+        private readonly NotificationService $notifications,
+    ) {}
 
     /**
      * Send a code to the school email. Returns seconds until a resend is allowed.
@@ -40,6 +44,8 @@ class SchoolVerificationService
             'school_email' => $email,
             'school_verified_at' => now(),
         ])->save();
+
+        $this->notifications->send($user, new SchoolVerificationNotification(verified: true));
     }
 
     public function revoke(User $user, AuditLogger $audit, ?User $actor = null): void
@@ -54,6 +60,8 @@ class SchoolVerificationService
         $audit->record('school.verification_revoked', $user, [
             'school_email' => $email,
         ], $actor);
+
+        $this->notifications->send($user, new SchoolVerificationNotification(verified: false));
     }
 
     private function normalize(string $email): string

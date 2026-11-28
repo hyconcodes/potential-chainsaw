@@ -1,4 +1,4 @@
-@props(['message', 'own' => false, 'lastInGroup' => true])
+@props(['message', 'own' => false, 'lastInGroup' => true, 'reportable' => false])
 
 <div @class(['flex', 'justify-end' => $own, 'justify-start' => ! $own])>
     <div class="flex max-w-[78%] flex-col gap-1 {{ $own ? 'items-end' : 'items-start' }}">
@@ -17,6 +17,16 @@
                     &middot; {{ $message->isRead() ? 'Seen' : 'Sent' }}
                 @endif
             </p>
+
+            @if ($reportable)
+                <button
+                    type="button"
+                    wire:click="openReport('message', {{ $message->getKey() }})"
+                    class="h-8 rounded-pill px-1 text-[11px] font-medium text-muted transition hover:text-ink"
+                >
+                    Report
+                </button>
+            @endif
         @endif
     </div>
 </div>

@@ -12,9 +12,11 @@ use App\Models\Block;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Notifications\NewMessageNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 
 class ChatService
@@ -22,6 +24,7 @@ class ChatService
     public function __construct(
         private readonly WalletService $wallets,
         private readonly SettingsService $settings,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function between(User $first, User $second): ?Conversation
@@ -59,6 +62,7 @@ class ChatService
     public function sayHi(User $sender, User $recipient): Conversation
     {
         $this->assertPairCanChat($sender, $recipient);
+        $this->assertHiAllowed($sender);
 
         if ($recipient->profile?->isPrivate() && ! $sender->hasUnlocked($recipient)) {
             throw new ProfileLockedException;
@@ -88,7 +92,11 @@ class ChatService
         });
 
         if ($message instanceof Message) {
+            RateLimiter::hit($this->hiKey($sender), 3600);
+
             MessageSent::dispatch($conversation, $message);
+
+            $this->notifications->send($recipient, new NewMessageNotification($conversation));
         }
 
         return $conversation;
@@ -122,6 +130,8 @@ class ChatService
             throw new InvalidArgumentException('Messages cannot exceed 1000 characters.');
         }
 
+        $this->assertMessagesAllowed($sender);
+
         $cost = max(0, (int) $this->settings->get('message_cost_coins'));
 
         $message = DB::transaction(function () use ($sender, $recipient, $conversation, $body, $cost): Message {
@@ -153,6 +163,10 @@ class ChatService
         });
 
         MessageSent::dispatch($conversation, $message);
+
+        RateLimiter::hit($this->messageKey($sender), 60);
+
+        $this->notifications->send($recipient, new NewMessageNotification($conversation));
 
         return $message->load('sender');
     }
@@ -234,6 +248,40 @@ class ChatService
 
         if (! $second->isOnboarded()) {
             throw new InvalidArgumentException('This member is not available.');
+        }
+    }
+
+    private function hiKey(User $sender): string
+    {
+        return 'chat-hi:'.$sender->getKey();
+    }
+
+    private function messageKey(User $sender): string
+    {
+        return 'chat-message:'.$sender->getKey();
+    }
+
+    private function assertHiAllowed(User $sender): void
+    {
+        $key = $this->hiKey($sender);
+        $limit = max(1, (int) $this->settings->get('hi_per_hour'));
+
+        if (RateLimiter::tooManyAttempts($key, $limit)) {
+            throw new InvalidArgumentException(
+                'You are saying Hi too often. Try again in '.RateLimiter::availableIn($key).' seconds.',
+            );
+        }
+    }
+
+    private function assertMessagesAllowed(User $sender): void
+    {
+        $key = $this->messageKey($sender);
+        $limit = max(1, (int) $this->settings->get('messages_per_minute'));
+
+        if (RateLimiter::tooManyAttempts($key, $limit)) {
+            throw new InvalidArgumentException(
+                'You are sending messages too quickly. Try again in '.RateLimiter::availableIn($key).' seconds.',
+            );
         }
     }
 }

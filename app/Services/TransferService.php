@@ -9,6 +9,7 @@ use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\TransferException;
 use App\Models\User;
 use App\Models\WalletEntry;
+use App\Notifications\TransferReceivedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,7 @@ class TransferService
         private readonly SettingsService $settings,
         private readonly PinService $pins,
         private readonly OtpService $otp,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -216,6 +218,8 @@ class TransferService
 
             return [$outgoing, $incoming];
         });
+
+        $this->notifications->send($recipient, new TransferReceivedNotification);
 
         return [
             'id' => $transferId,

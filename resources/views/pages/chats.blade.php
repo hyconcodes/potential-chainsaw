@@ -43,9 +43,13 @@ new #[Title('Chats')] class extends Component
             <x-brand-mark :size="36" :with-name="true" />
         </div>
 
-        <a href="{{ route('plans') }}" wire:navigate aria-label="Your coins">
-            <x-coin-pill :amount="$this->walletBalance" />
-        </a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('plans') }}" wire:navigate aria-label="Your coins">
+                <x-coin-pill :amount="$this->walletBalance" />
+            </a>
+
+            <x-notification-bell />
+        </div>
     </header>
 
     <section class="px-4 pt-1">

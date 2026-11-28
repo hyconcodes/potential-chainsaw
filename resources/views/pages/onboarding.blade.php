@@ -561,6 +561,29 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             </div>
 
             @error('visibility') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
+
+            <div class="card mt-6 p-5">
+                <p class="text-[13px] font-semibold uppercase tracking-widest text-muted">Campus rules</p>
+
+                <ul class="mt-3 space-y-2 text-[14px] leading-relaxed text-ink">
+                    <li class="flex gap-2">
+                        <span class="text-accent" aria-hidden="true">&bull;</span>
+                        <span>You must be 18 or older to use {{ config('app.name') }}.</span>
+                    </li>
+                    <li class="flex gap-2">
+                        <span class="text-accent" aria-hidden="true">&bull;</span>
+                        <span>No sexual content or solicitation. Reports of this lead to suspension.</span>
+                    </li>
+                    <li class="flex gap-2">
+                        <span class="text-accent" aria-hidden="true">&bull;</span>
+                        <span>No harassment, scams or fake accounts. Be decent to other students.</span>
+                    </li>
+                </ul>
+
+                <p class="mt-3 text-[13px] leading-relaxed text-muted">
+                    Use the Report button on any profile, post, comment or message. Reports are private and reviewed by the team.
+                </p>
+            </div>
         @elseif ($step === 2)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">Pick your avatar</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">This is what people see until they unlock your real photos.</p>

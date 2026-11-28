@@ -10,6 +10,7 @@
         && $viewer->isBlockedWith($quoted->user);
     $liked = (bool) ($post->liked_by_viewer ?? false);
     $canDelete = $viewer !== null && ($post->isOwnedBy($viewer) || $viewer->isAdmin());
+    $canReport = $viewer !== null && ! $viewer->isAdmin() && ! $post->isOwnedBy($viewer) && ! $post->trashed();
     $mediaCount = $post->media->count();
 @endphp
 
@@ -19,7 +20,7 @@
             <x-author :item="$post" :size="40" />
         </div>
 
-        @if ($canDelete)
+        @if ($canDelete || $canReport)
             <div class="relative shrink-0" x-data="{ open: false }">
                 <button
                     type="button"
@@ -40,15 +41,28 @@
                     x-on:click.outside="open = false"
                     class="absolute right-0 top-10 z-20 w-40 rounded-tile bg-white p-1 shadow-lift"
                 >
-                    <button
-                        type="button"
-                        class="flex h-11 w-full items-center rounded-thumb px-3 text-left text-[14px] font-medium text-danger"
-                        wire:click="deletePost({{ $post->getKey() }})"
-                        wire:confirm="Delete this post? This cannot be undone."
-                        x-on:click="open = false"
-                    >
-                        Delete
-                    </button>
+                    @if ($canDelete)
+                        <button
+                            type="button"
+                            class="flex h-11 w-full items-center rounded-thumb px-3 text-left text-[14px] font-medium text-danger"
+                            wire:click="deletePost({{ $post->getKey() }})"
+                            wire:confirm="Delete this post? This cannot be undone."
+                            x-on:click="open = false"
+                        >
+                            Delete
+                        </button>
+                    @endif
+
+                    @if ($canReport)
+                        <button
+                            type="button"
+                            class="flex h-11 w-full items-center rounded-thumb px-3 text-left text-[14px] font-medium text-ink"
+                            wire:click="openReport('post', {{ $post->getKey() }})"
+                            x-on:click="open = false"
+                        >
+                            Report post
+                        </button>
+                    @endif
                 </div>
             </div>
         @endif

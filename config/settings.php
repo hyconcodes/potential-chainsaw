@@ -60,6 +60,11 @@ return [
             'description' => 'Post and comment limits and how many posts load per feed page.',
         ],
 
+        'security' => [
+            'label' => 'Security',
+            'description' => 'How often members can start chats or send messages.',
+        ],
+
     ],
 
     /*
@@ -278,6 +283,26 @@ return [
             'default' => 10,
             'rules' => ['required', 'integer', 'min:3', 'max:50'],
             'help' => 'Posts loaded per batch in the feed and profile post lists.',
+        ],
+
+        'hi_per_hour' => [
+            'group' => 'security',
+            'label' => 'Hi limit per hour',
+            'type' => 'int',
+            'default' => 30,
+            'rules' => ['required', 'integer', 'min:1', 'max:1000'],
+            'help' => 'Free Hi messages one member can start per hour. Assumed default.',
+            'placeholder' => true,
+        ],
+
+        'messages_per_minute' => [
+            'group' => 'security',
+            'label' => 'Message limit per minute',
+            'type' => 'int',
+            'default' => 30,
+            'rules' => ['required', 'integer', 'min:1', 'max:1000'],
+            'help' => 'Paid chat messages one member can send per minute. Assumed default.',
+            'placeholder' => true,
         ],
 
     ],

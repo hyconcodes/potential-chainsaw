@@ -45,6 +45,18 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
 
         $user = Auth::user();
 
+        if (! $user->isActive()) {
+            $message = $user->isBanned()
+                ? 'This account has been banned.'
+                : 'This account is suspended. Contact support if you think this is a mistake.';
+
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+
+            throw ValidationException::withMessages(['email' => $message]);
+        }
+
         if (! $user->hasVerifiedEmail()) {
             $this->redirect(route('verification.notice'), navigate: true);
 

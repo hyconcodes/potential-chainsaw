@@ -18,9 +18,10 @@ class MediaController extends Controller
         abort_if($owner === null, 404);
 
         $isOwner = $viewer !== null && $viewer->is($owner);
+        $isAdmin = $viewer !== null && $viewer->isAdmin();
 
         abort_unless(
-            $isOwner || ($media->isApproved() && $visibility->canView($viewer, $owner)),
+            $isOwner || $isAdmin || ($media->isApproved() && $visibility->canView($viewer, $owner)),
             403,
         );
 

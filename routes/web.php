@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\BachsWebhookController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaManifestController;
 use Illuminate\Support\Facades\Route;
 
@@ -36,9 +37,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/posts/{post}', 'pages::posts.show')->name('posts.show');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
     Route::livewire('/chats/{conversation}', 'pages::chats.show')->name('chats.show');
+    Route::livewire('/notifications', 'pages::notifications')->name('notifications.index');
     Route::livewire('/me', 'pages::me')->name('me');
     Route::livewire('/wallet', 'pages::wallet')->name('wallet');
     Route::livewire('/settings', 'pages::settings')->name('settings');
+
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('push.subscribe');
+    Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])
+        ->middleware('throttle:30,1')
+        ->name('push.unsubscribe');
 
     Route::livewire('/plans', 'pages::plans')->name('plans');
     Route::livewire('/payments/{payment}/return', 'pages::payments.return')->name('payments.return');
@@ -56,5 +65,7 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/schools', 'pages::admin.schools')->name('schools');
     Route::livewire('/school-verifications', 'pages::admin.school-verifications')->name('school-verifications');
     Route::livewire('/withdrawals', 'pages::admin.withdrawals')->name('withdrawals');
+    Route::livewire('/reports', 'pages::admin.reports')->name('reports');
+    Route::livewire('/users', 'pages::admin.users')->name('users');
     Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');
 });

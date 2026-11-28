@@ -3,6 +3,7 @@
 use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesReports;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
@@ -16,6 +17,8 @@ use Livewire\Component;
 
 new #[Title('Post')] class extends Component
 {
+    use HandlesReports;
+
     public int $postId = 0;
 
     public string $commentBody = '';
@@ -87,11 +90,17 @@ new #[Title('Post')] class extends Component
         return Comment::query()
             ->where('post_id', $this->postId)
             ->whereNull('parent_id')
+            ->whereHas('user', fn ($query) => $query
+                ->whereNull('suspended_at')
+                ->whereNull('banned_at'))
             ->with([
                 'user.profile.avatar',
                 'user.profile.profilePicture',
                 'replyTo.user',
                 'replies' => fn ($query) => $query
+                    ->whereHas('user', fn ($user) => $user
+                        ->whereNull('suspended_at')
+                        ->whereNull('banned_at'))
                     ->with([
                         'user.profile.avatar',
                         'user.profile.profilePicture',
@@ -412,4 +421,6 @@ new #[Title('Post')] class extends Component
             :has-subscribed="$this->viewer->hasSubscribed()"
         />
     @endif
+
+    <x-report-sheet />
 </div>
