@@ -9,6 +9,8 @@
         ['route' => 'admin.schools', 'label' => 'Schools', 'icon' => 'school'],
         ['route' => 'admin.school-verifications', 'label' => 'Verifications', 'icon' => 'shield'],
         ['route' => 'admin.withdrawals', 'label' => 'Withdrawals', 'icon' => 'bank'],
+        ['route' => 'admin.ledger', 'label' => 'Ledger', 'icon' => 'book'],
+        ['route' => 'admin.unlocks', 'label' => 'Unlocks', 'icon' => 'unlock'],
         ['route' => 'admin.audit-log', 'label' => 'Audit log', 'icon' => 'list'],
     ];
 @endphp
@@ -68,6 +70,14 @@
                                 @break
                             @case('bank')
                                 <path d="M4 9.5 12 4l8 5.5M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7M4 20h16" />
+                                @break
+                            @case('book')
+                                <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5v-15Z" />
+                                <path d="M9 7h6M9 11h6" />
+                                @break
+                            @case('unlock')
+                                <rect x="5" y="10" width="14" height="10" rx="2" />
+                                <path d="M8 10V7a4 4 0 0 1 7.5-2" />
                                 @break
                             @case('flag')
                                 <path d="M5 21V4M5 4h11l-1.5 4L16 12H5" />
