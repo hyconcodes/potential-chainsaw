@@ -48,6 +48,11 @@ class Message extends Model
         return $this->type === MessageType::Hi;
     }
 
+    public function isCrush(): bool
+    {
+        return $this->type === MessageType::Crush;
+    }
+
     public function isText(): bool
     {
         return $this->type === MessageType::Text;

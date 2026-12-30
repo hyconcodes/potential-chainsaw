@@ -1,9 +1,11 @@
 <?php
 
-use App\Models\Message;
+use App\Models\Crush;
+use App\Models\CrushType;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\ChatService;
+use App\Services\CrushService;
 use App\Services\SettingsService;
 
 function rateLimitMember(): User
@@ -20,19 +22,20 @@ function rateLimitSubscriber(int $coins = 100): User
     return $member->fresh();
 }
 
-it('limits free Hi messages using the admin setting', function () {
-    app(SettingsService::class)->set('hi_per_hour', 2);
+it('limits Crushes using the admin setting', function () {
+    app(SettingsService::class)->set('crush_per_hour', 2);
 
-    $sender = rateLimitMember();
-    $service = app(ChatService::class);
+    $sender = rateLimitSubscriber(100);
+    $type = CrushType::factory()->create(['price_coins' => 10, 'recipient_coins' => 8]);
+    $service = app(CrushService::class);
 
-    $service->sayHi($sender, rateLimitMember());
-    $service->sayHi($sender, rateLimitMember());
+    $service->send($sender, rateLimitMember(), $type);
+    $service->send($sender, rateLimitMember(), $type);
 
-    expect(fn () => $service->sayHi($sender, rateLimitMember()))
-        ->toThrow(InvalidArgumentException::class, 'You are saying Hi too often.');
+    expect(fn () => $service->send($sender, rateLimitMember(), $type))
+        ->toThrow(InvalidArgumentException::class, 'You are sending Crushes too often.');
 
-    expect(Message::query()->count())->toBe(2);
+    expect(Crush::query()->count())->toBe(2);
 });
 
 it('limits paid messages using the admin setting', function () {

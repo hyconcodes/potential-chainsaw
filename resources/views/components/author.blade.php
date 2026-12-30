@@ -19,15 +19,6 @@
                 <x-time-ago :at="$item->created_at" class="block text-[12px] text-muted" />
             @endif
         </div>
-    @elseif ($link && $author->locked && $author->userId !== null)
-        <button type="button" wire:click="openUnlock({{ $author->userId }})" class="flex min-w-0 items-center gap-2.5 text-left">
-            <x-user-avatar :user="$item->user" :size="$size" />
-
-            <div class="min-w-0">
-                <span class="truncate text-[15px] font-semibold text-ink">&#64;{{ $author->name }}</span>
-                <span class="block text-[12px] text-muted">Unlock to view profile</span>
-            </div>
-        </button>
     @elseif ($link && $author->username !== null)
         <a href="{{ route('profiles.show', $author->username) }}" wire:navigate class="flex min-w-0 items-center gap-2.5">
             <x-user-avatar :user="$item->user" :size="$size" />

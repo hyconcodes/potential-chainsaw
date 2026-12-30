@@ -14,7 +14,6 @@ new #[Title('Chats')] class extends Component
         return auth()->user()->fresh([
             'profile.avatar',
             'wallet',
-            'unlocksMade',
             'blocksMade',
             'blocksReceived',
         ]);
@@ -54,7 +53,7 @@ new #[Title('Chats')] class extends Component
 
     <section class="px-4 pt-1">
         <h1 class="text-[28px] font-bold leading-tight tracking-tight text-ink">Chats</h1>
-        <p class="mt-1 text-[14px] text-muted">Say hi, then keep the conversation going.</p>
+        <p class="mt-1 text-[14px] text-muted">Send a Crush, then keep the conversation going.</p>
     </section>
 
     <main class="mt-4 px-4">
@@ -67,7 +66,7 @@ new #[Title('Chats')] class extends Component
                 </div>
 
                 <h2 class="mt-4 text-[18px] font-semibold text-ink">No chats yet</h2>
-                <p class="mt-2 text-[14px] leading-relaxed text-muted">Say Hi to someone on Discover. Your first Hi is always free.</p>
+                <p class="mt-2 text-[14px] leading-relaxed text-muted">Send a Crush to someone on Discover. If they accept, your chat opens here.</p>
 
                 <a href="{{ route('home') }}" class="btn mt-5" wire:navigate>Find someone</a>
             </div>
@@ -96,6 +95,8 @@ new #[Title('Chats')] class extends Component
                             <p class="mt-0.5 truncate text-[13px] text-muted">
                                 @if ($latest?->isHi())
                                     <span aria-hidden="true">&#128075;</span> Hi
+                                @elseif ($latest?->isCrush())
+                                    {{ $latest->body }} accepted
                                 @elseif ($latest)
                                     @if ((int) $latest->sender_id === (int) $this->user->getKey())
                                         You:

@@ -10,9 +10,9 @@ A mobile-first, installable (PWA) web app: **one Laravel monolith** (Livewire + 
 
 1. **Dating grid** for students from different universities.
 2. **Social feed** (Facebook/X style) where posts, comments and replies can be anonymous.
-3. **Coin economy.** Coins pay for unlocking private profiles and for chat messages. Coins earned from unlocks can be withdrawn to a bank (behind an admin switch).
+3. **Coin economy.** Coins pay for **Crushes** and chat messages. Coins earned from accepted Crushes can be withdrawn to a bank (behind an admin switch).
 
-Core idea: each user is **Public** (real photos shown) or **Private** (an avatar is shown, real identity hidden) so students can use the app without relatives recognising them. We do **not** sell phone numbers.
+Core idea: every profile is **public to signed-in members** by default. Members who want to stay off the dating grid can turn on **Incognito**, which hides them from Discover only; their profile, posts and chats remain visible. We do **not** sell phone numbers.
 
 ### Brand
 - Name: **Barnee**, pronounced BAR-nee (Nigerian slang for "my babe"). Always spelled `Barnee` in UI copy; never Barney, Barni or Barnie.
@@ -23,11 +23,12 @@ Core idea: each user is **Public** (real photos shown) or **Private** (an avatar
 
 ## 2. Glossary
 
-- **Public / Private profile:** identity mode chosen at onboarding.
-- **Unlock:** a viewer pays coins once to see a private user's real profile and media. It is permanent and per viewer-owner pair.
+- **Public profile:** the default. Signed-in members can see the profile, photos, posts and comments.
+- **Incognito:** a member is hidden from the Discover grid only. Their profile, feed activity and chats remain visible.
+- **Crush:** a paid affection sent from a sheet. The recipient can accept or decline. Declining is non-refundable.
 - **Subscribed:** the user has bought at least one coin plan. (`users.has_subscribed_at` set on first successful plan purchase.)
 - **Purchased coins / Earned coins:** two wallet buckets. Only earned coins are withdrawable.
-- **Platform wallet:** system wallet that receives admin fees.
+- **Platform wallet:** system wallet that receives Crush fees and other admin fees.
 - **School-verified:** the user verified a school email by OTP.
 
 ## 3. Accounts, auth, onboarding
@@ -37,16 +38,21 @@ Core idea: each user is **Public** (real photos shown) or **Private** (an avatar
 - OTP: 6 digits, hashed, 10-minute expiry, 5 attempts, resend throttled.
 - Use a first-party Laravel auth scaffold compatible with Livewire; do not hand-roll hashing or sessions.
 
-**Onboarding (after registration, must be completed before the user appears in the grid):**
-1. Choose **Public** or **Private**.
-2. If Private: choose an **avatar** from the admin-uploaded set matching their gender. If Public: use the uploaded profile picture.
-3. Upload up to **6 photos and 2 videos** (size caps in settings). Public users' media is visible to everyone. Private users' media is hidden until unlocked. One photo is marked as the profile picture.
-4. Bio, school (from admin-managed `schools`), department, level.
-5. Personal details: relationship goal, height, religion (optional), smoking, drinking, interests (tags), personality traits (tags), languages.
-6. Gender preference: **interested in** male | female.
-7. Location: browser GPS permission. Store lat/lng privately; also store city/state text for the badge. **ASSUMPTION:** if GPS is denied, user picks city/state manually and shows no distance.
+**Consent (after email verification, before onboarding and every member screen):**
+- Explain that profiles, photos, posts and comments are visible to signed-in members by default.
+- Explain that **Incognito** hides the member from Discover only, not from the feed, comments, chats or direct links.
+- Explain that a declined Crush is **not refunded**.
+- Require a checkbox accepting the **Terms** and **Privacy Policy**.
+- Store `terms_accepted_at`, `privacy_accepted_at` and the accepted `consent_version`. A version change re-prompts every member. Admins are exempt.
 
-**Switching mode later:** **ASSUMPTION:** allowed; existing unlocks keep working; no refunds.
+**Onboarding (after consent, must be completed before the user appears in the grid):**
+1. Upload up to **6 photos and 2 videos** (size caps in settings). The first photo becomes the profile picture; at least one photo is required.
+2. Bio, school (from admin-managed `schools`), department, level.
+3. Personal details: relationship goal, height, religion (optional), smoking, drinking, interests (tags), personality traits (tags), languages.
+4. Gender preference: **interested in** male | female.
+5. Location: browser GPS permission. Store lat/lng privately; also store city/state text for the badge. **ASSUMPTION:** if GPS is denied, user picks city/state manually and shows no distance.
+
+**Incognito later:** a switch in Settings → Privacy hides or shows the member in Discover immediately. Existing private profiles migrate to Incognito. There are no unlocks and no refunds for past unlocks.
 
 **Security PIN:** 4-digit PIN created the first time the user does a money action (transfer or withdrawal). Hashed. Lockout after 5 wrong attempts for 15 minutes.
 
@@ -54,38 +60,41 @@ Core idea: each user is **Public** (real photos shown) or **Private** (an avatar
 - Unverified users have full access to everything **except transfer and withdraw**.
 - Admin can see the school email each user verified with and press **Revoke**, which clears verification and re-blocks transfer/withdraw.
 
-## 4. Profiles and the visibility rule
+## 4. Profiles and media visibility
 
 Every place that shows a user (grid, feed, comments, chat, profile, search) resolves identity through `MediaVisibility::forViewer($viewer, $owner)`:
 
 | Owner | Viewer | Shown |
 |---|---|---|
-| Public | anyone | real profile picture, full profile and media |
-| Private | self | real media |
-| Private | has unlocked owner | real profile picture, full profile and media |
-| Private | everyone else | chosen avatar, username, badge only |
+| Any onboarded profile | signed-in member | real profile picture, full profile and approved media |
+| Any onboarded profile | self | real media, including the Incognito state |
+| Incognito | anyone | profile and media; hidden from the Discover grid only |
+| Either side blocked | the other | nothing |
 
-- **ASSUMPTION:** a private profile **page** (bio, details, media) is entirely gated behind unlock. The card and feed show only avatar, username and badge until then. Clicking a locked private user anywhere opens the **Unlock modal** instead of navigating.
-- Profile page content when allowed: avatar/photo, username, badge, bio, personal details (section 3 fields), personality and traits, follow counts, posts tab, **Report** and **Block** buttons.
-- Private originals are stored on a private R2 disk and served only through authorised/signed routes.
+- There are no locked profiles, paid unlocks or avatar-only profile pages.
+- Profile page content: avatar/photo, username, badge, bio, personal details (section 3 fields), personality and traits, follow counts, posts tab, **Report** and **Block** buttons.
+- Media originals are stored on a non-public disk and served only through authorised routes. Incognito is a discovery preference, not a media lock.
 
 ## 5. Discovery grid
 
 - Mobile layout: **3 columns x 2 rows visible**, infinite scroll loads more (`wire:intersect`). Page size 18 (multiple of 3).
 - No swiping.
-- Each card: avatar (private) or profile picture (public), **username**, a **badge** with location (city/state), age, distance in km, and what they do (work); and a small waving **Hi 👋** button.
+- Each card: profile picture, **username**, a **badge** with location (city/state), age, distance in km, and what they do (work); and a small **Crush** button.
 - Default filter: gender = the viewer's "interested in". Extra filters: **school, age range, distance**.
 - Order: nearest first, tie-break by last active.
-- Exclude: self, blocked in either direction, suspended/banned, incomplete onboarding.
+- Exclude: self, blocked in either direction, suspended/banned, incomplete onboarding, **Incognito members**.
 - Distance: Haversine on server, displayed rounded to nearest km (`<1 km` minimum). **Never send coordinates to the client.**
 
-## 5.1 Hi and chat
+## 5.1 Crushes and chat
 
-- **Hi from a card is free.** It creates (or opens) a conversation and posts a Hi message that costs nothing.
-- **Public profile:** Hi always goes through.
-- **Private profile:** the viewer must have **unlocked** first (see section 7.4). If already unlocked, Hi is free.
-- **Replying/sending text costs `message_cost_coins` (default 3) on both sides**, charged to the sender of each text. The receiver earns nothing.
-  - Sender not subscribed: show "Subscribe" modal.
+- **Crush from a card or profile.** A bottom sheet lists active Crush types with their emoji, name and coin price. The sender picks one and pays immediately.
+- **One pending Crush per pair.** The card reads "Crush pending" until the recipient answers.
+- **Declining is non-refundable.** The platform keeps the full amount. The send sheet states this before charging.
+- **Accepting** pays the recipient `recipient_coins` into their earned bucket, keeps `price_coins - recipient_coins` for the platform, opens the conversation and posts a free Crush card.
+- **Declining** closes the request with an optional reason. The sender sees the reason in the Sent tab; push copy stays generic.
+- After a decline, the sender must wait `crush_cooldown_days` before sending another Crush to the same person.
+- **Chat text costs `message_cost_coins` (default 3)**, charged to the sender of each text. The receiver earns nothing.
+  - Sender not subscribed: show "Subscribe" modal (Crush and message actions).
   - Subscribed but balance too low: toast "Not enough coins, top up" with a link to plans.
 - Chat is text only for v1. Unread counts, read state, blocked users cannot message.
 - Realtime via Pusher/Echo; fall back to `wire:poll` when the socket is unavailable.
@@ -99,7 +108,7 @@ Every place that shows a user (grid, feed, comments, chat, profile, search) reso
 - **Short timestamps** like Facebook/X: `now`, `5m`, `3h`, `2d`, `Nov 26`, `Nov 26, 2025`. One helper, updated client-side with Alpine.
 - **Feed tabs:** "For you" (everyone) and "Following". Infinite scroll.
 - **Follow/unfollow:** instant for everyone, no approval step. Counts for followers and following.
-- **Clicking an author:** public goes to profile; private not unlocked opens the Unlock modal; private unlocked goes to the profile and shows real photos to that viewer only.
+- **Clicking an author:** goes to their profile. Incognito affects Discover only; feed authors remain reachable.
 
 ### 6.1 Anonymity
 
@@ -133,20 +142,22 @@ Seed (names are placeholders):
 - Purchase credits **purchased coins** and sets `has_subscribed_at` if empty.
 - **ASSUMPTION:** each plan purchase is a one-off payment and the user buys again when they need more; no auto-renewal for v1 (confirm Bachs recurring support before adding).
 
-### 7.3 Gating messages
-- Not subscribed: any paid action opens a **Subscribe** prompt.
+### 7.3 Gating paid actions
+- Not subscribed: any paid action (Crush or chat text) opens a **Subscribe** prompt.
 - Subscribed but low balance: toast "Not enough coins" with a top-up link.
 
-### 7.4 Unlock a private profile
-1. Viewer clicks the private user's profile, Hi, or avatar.
-2. Already unlocked: proceed.
-3. Else if not subscribed: Subscribe modal. Else if balance < `unlock_price_coins`: low-balance toast.
-4. Else charge `unlock_price_coins` in one transaction: `unlock_admin_fee_percent` goes to the **platform wallet**; the remainder goes to the owner's **earned** bucket. Create `profile_unlocks(viewer_id, owner_id, price, admin_fee, owner_share)`. Notify the owner (push, discreet text).
-- Unlock is permanent for that viewer-owner pair and reveals real photos everywhere for that viewer.
-- Price is global for v1. **ASSUMPTION:** admin fee is a percentage setting.
+### 7.4 Send a Crush
+- **Crush types** are DB rows (`name, emoji, price_coins, recipient_coins, decline_placeholder, decline_suggestions, is_active, sort_order`). Admin can add, edit, reorder, activate and deactivate them.
+- Sender opens the bottom sheet from Discover or a profile, picks an active type and confirms. The sender must be subscribed and able to afford `price_coins`.
+- One transaction creates the `crushes` row, debits the sender (`crush_charge`), and credits the platform wallet with the full `price_coins` (`crush_fee`). Every ledger entry has an idempotency key.
+- **Accept:** the recipient receives `recipient_coins` into their earned bucket (`crush_earning`); the platform pays it out from its wallet (`crush_payout`) and keeps the difference. A conversation is opened and a zero-cost `crush` message is added.
+- **Decline:** no refund. The platform keeps the full amount. The optional reason is stored and shown to the sender. Push copy stays generic.
+- Only one pending Crush per pair. After a decline, `crush_cooldown_days` (default 30) must pass before another Crush to the same person.
+- Blocking either member declines any pending Crush between them; the platform keeps the coins as with any decline.
+- Historical `profile_unlocks` rows stay read-only for audit. No new unlock rows are written.
 
 ### 7.5 Transfer by username
-- Sender enters recipient username and amount. Confirmation screen shows the recipient exactly as the sender is allowed to see them (avatar only for locked private users).
+- Sender enters recipient username and amount. Confirmation screen shows the recipient's public profile identity.
 - Rules: sender must be **school-verified**; amount ≤ `transfer_max_amount` (default 500); fee = `transfer_fee_percent` (default 2%) of the amount, **paid by the sender on top** (**ASSUMPTION**) and credited to the platform wallet; confirm with **4-digit PIN + email OTP**.
 - **Bucket rule (ASSUMPTION, important):** transferred coins **keep their origin bucket**. Coins that came from the sender's purchased bucket arrive as purchased in the recipient's wallet; coins from earned arrive as earned. This stops "buy coins, transfer to a friend, cash out". Setting `transfer_keeps_bucket` (default true). If the founder sets it to false, all transferred-in coins land in earned.
 - Optional `transfer_daily_limit` (nullable, off by default).
@@ -160,27 +171,29 @@ Seed (names are placeholders):
 ## 8. Moderation
 
 - **Report** (user, post, comment, reply, message): reason list + free text. Appears in the admin queue.
-- **Block**: both directions. Hides from the grid, feed, comments, chat and search; blocks Hi, chat, follow. Removes existing follow edges.
+- **Block**: both directions. Hides from the grid, feed, comments, chat and search; blocks Crushes, chat and follow. Removes existing follow edges and declines any pending Crush between the pair.
 - Admin actions on reports: dismiss, warn, delete content, suspend, ban, reveal anonymous author (audit-logged).
 - Media upload scanning/moderation is a hook point in the upload pipeline (a queued job). Implement the hook and a manual-review flag now, plug a classifier in later.
 - Content rules shown at onboarding: 18+ only, no sexual content or solicitation. Reports of these lead to suspension.
 
 ## 9. Notifications (web push + in-app)
-Events: new chat message/Hi, profile unlocked, new follower, like, comment/reply, transfer received, withdrawal status, school verification result.
+Events: new chat message, Crush received/accepted/declined, new follower, like, comment/reply, transfer received, withdrawal status, school verification result.
 - VAPID keys, service worker, PWA manifest, `push_subscriptions` table. Ask for permission after a meaningful action, not on first load. iPhone push works only after "Add to Home Screen".
 - Push text must be **discreet** (e.g. "You have a new message"); never include message content or names.
 - Mirror every push in an in-app `notifications` table with unread count.
 
 ## 10. Admin area (`/admin`, custom Livewire)
-Pages: Dashboard, Users (search, suspend/ban, change username), School verifications (view email, **Revoke**), Reports, Plans (CRUD), Settings, Avatars (upload, gender, active), Withdrawals (toggle, list, retry), Ledger/Transactions, Unlocks, Audit log.
+Pages: Dashboard, Users (search, suspend/ban, change username), School verifications (view email, **Revoke**), Reports, Plans (CRUD), Settings, Avatars (upload, gender, active), Withdrawals (toggle, list, retry), Ledger/Transactions, Crush types (CRUD), Crushes (history), Audit log.
+
+**Crush prices live in `crush_types`, not settings.** Each type stores what the sender pays, what the recipient earns, the platform difference, and the decline copy.
 
 **Settings (typed, cached, admin-editable). Values marked placeholder are not decided by the founder.**
 
 | Key | Default |
 |---|---|
 | `message_cost_coins` | 3 |
-| `unlock_price_coins` | 50 (placeholder) |
-| `unlock_admin_fee_percent` | 20 (placeholder) |
+| `crush_per_hour` | 30 (placeholder) |
+| `crush_cooldown_days` | 30 (placeholder) |
 | `transfer_fee_percent` | 2 |
 | `transfer_max_amount` | 500 |
 | `transfer_daily_limit` | null |
@@ -202,13 +215,13 @@ Pages: Dashboard, Users (search, suspend/ban, change username), School verificat
 - Fake gateway for tests and local dev.
 
 ## 12. Data model (main tables)
-`users`, `profiles` (visibility, gender, interested_in, dob, bio, school_id, department, level, work, lat, lng, city, state, details json), `schools`, `media` (owner, type, is_profile_picture, disk path, status), `avatars`, `wallets`, `wallet_entries`, `plans`, `payments`, `profile_unlocks`, `conversations`, `messages`, `follows`, `posts` (incl. `quoted_post_id`, `is_anonymous`, `anon_name`), `post_media`, `comments` (`parent_id`, `reply_to_comment_id`, anonymity fields), `likes` (polymorphic), `reports`, `blocks`, `bank_accounts`, `withdrawals`, `settings`, `notifications`, `push_subscriptions`, `otps`, `audit_logs`.
+`users` (incl. `terms_accepted_at`, `privacy_accepted_at`, `consent_version`), `profiles` (is_incognito, gender, interested_in, dob, bio, school_id, department, level, work, lat, lng, city, state, details json), `schools`, `media` (owner, type, is_profile_picture, disk path, status), `avatars`, `wallets`, `wallet_entries`, `plans`, `payments`, `crush_types`, `crushes`, `conversations`, `messages`, `follows`, `posts` (incl. `quoted_post_id`, `is_anonymous`, `anon_name`), `post_media`, `comments` (`parent_id`, `reply_to_comment_id`, anonymity fields), `likes` (polymorphic), `reports`, `blocks`, `bank_accounts`, `withdrawals`, `settings`, `notifications`, `push_subscriptions`, `otps`, `audit_logs`. `profile_unlocks` remains read-only for historical audit.
 
 ## 13. Main screens
-Landing/Login/Register/OTP, Onboarding steps, Grid (home), Profile (own/other), Chat list + thread, Feed (For you / Following), Post detail with comments, Compose (with Anonymous toggle), Wallet (balances, plans, history, transfer, withdraw), Notifications, Settings (mode switch, PIN, school verification, blocked users, bank account), Admin area.
+Landing/Login/Register/OTP, Terms, Privacy, Consent, Onboarding steps, Grid (home), Profile (own/other), Crush sheet, Crushes inbox (Received/Sent, decline sheet), Chat list + thread, Feed (For you / Following), Post detail with comments, Compose (with Anonymous toggle), Wallet (balances, plans, history, transfer, withdraw), Notifications, Settings (Incognito switch, PIN, school verification, blocked users, bank account), Admin area.
 
 ## 14. Non-goals for v1
-Selling phone numbers, swiping, group chats, voice/video calls, chat media, recurring billing, hashtags/trending, per-profile unlock prices.
+Selling phone numbers, swiping, group chats, voice/video calls, chat media, recurring billing, hashtags/trending, locked profiles, refunds for declined Crushes.
 
 ## 15. Build phases (do one at a time; finish with tests, then stop)
 
@@ -217,14 +230,15 @@ Selling phone numbers, swiping, group chats, voice/video calls, chat media, recu
 2. **Wallet ledger.** `WalletService`, buckets, spend order, platform wallet, idempotency, heavy tests. Nothing paid is built before this passes.
 3. **Payments.** Plans page, Bachs checkout, webhook, crediting, `has_subscribed_at`, one-time Starter rule, fake gateway.
 4. **Onboarding + profiles + media.** Registration/OTP, onboarding, avatars, uploads, `MediaVisibility`, profile page, report/block basics.
-5. **Grid, Hi, unlock, chat.** Grid with filters and infinite scroll, unlock flow, chat with per-message charge, Pusher + polling.
+5. **Grid, Crush, chat.** Grid with filters and infinite scroll, Crush types and sending, accept/decline inbox, chat with per-message charge, Pusher + polling.
 6. **Security + money out.** PIN, school verification and admin revoke, transfers, withdrawals behind the admin flag.
 7. **Social.** Posts, quote-reposts, comments/replies, likes, follow, feed tabs, anonymity, profile Posts tab with sub-tabs.
 8. **Moderation.** Report queue, admin actions, anonymous-author reveal with audit.
 9. **Push + hardening.** Web push events, rate limits, security pass, performance (N+1, indexes), accessibility.
 
 ## 16. Open items for the founder
-- Real values for `unlock_price_coins`, `unlock_admin_fee_percent`, `coin_to_naira_rate`, media size caps.
+- Real values for Crush type prices and recipient shares, `coin_to_naira_rate`, media size caps, `crush_per_hour` and `crush_cooldown_days`.
+- Final Terms and Privacy Policy copy and legal review before launch. The current pages are working placeholders.
 - Plan names. Note: price per coin currently **rises** with bigger bundles (about 0.83, 1.36, 1.25, 1.37, 1.37, 1.46 NGN per coin); confirm this is intended.
 - Whether plans should auto-renew (needs Bachs recurring support).
 - Legal check before enabling withdrawals (wallet/KYC rules) and a stricter 18+ check (e.g. selfie) before launch.

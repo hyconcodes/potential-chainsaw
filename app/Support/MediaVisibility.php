@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Enums\MediaStatus;
 use App\Models\Media;
-use App\Models\ProfileUnlock;
 use App\Models\User;
 use App\Support\Media\AvatarView;
 use App\Support\Media\ProfileView;
@@ -23,7 +22,7 @@ class MediaVisibility
         $canView = $this->canView($viewer, $owner);
 
         return new ProfileView(
-            locked: ! $canView,
+            locked: false,
             canView: $canView,
             avatar: $this->avatarFor($viewer, $owner),
             media: $canView ? $this->approvedMedia($owner) : collect(),
@@ -42,22 +41,7 @@ class MediaVisibility
 
         $profile = $owner->profile;
 
-        if ($profile === null || ! $profile->isOnboarded()) {
-            return false;
-        }
-
-        if ($profile->isPublic()) {
-            return true;
-        }
-
-        if ($viewer === null) {
-            return false;
-        }
-
-        return ProfileUnlock::query()
-            ->where('viewer_id', $viewer->getKey())
-            ->where('owner_id', $owner->getKey())
-            ->exists();
+        return $profile !== null && $profile->isOnboarded();
     }
 
     public function avatarFor(?User $viewer, User $owner): AvatarView
@@ -83,7 +67,7 @@ class MediaVisibility
 
         return new AvatarView(
             url: $url,
-            locked: ! $canView && (bool) $profile?->isPrivate(),
+            locked: false,
             initial: $this->initialFor($owner),
             gradientClass: 'ph-'.(($owner->getKey() ?? 0) % 5),
         );

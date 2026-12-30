@@ -4,7 +4,6 @@ namespace Database\Factories;
 
 use App\Enums\Gender;
 use App\Enums\UserRole;
-use App\Models\Avatar;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -37,6 +36,9 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'role' => UserRole::User,
             'last_active_at' => now()->subMinutes(fake()->numberBetween(0, 720)),
+            'terms_accepted_at' => now(),
+            'privacy_accepted_at' => now(),
+            'consent_version' => config('legal.version'),
         ];
     }
 
@@ -64,17 +66,27 @@ class UserFactory extends Factory
     }
 
     /**
-     * Give the user a finished private profile with a chosen avatar.
+     * Give the user a finished profile that is hidden from discovery.
      */
-    public function privateProfile(Gender $gender = Gender::Female): static
+    public function incognitoProfile(Gender $gender = Gender::Female): static
     {
         return $this->afterCreating(function (User $user) use ($gender): void {
             if ($user->profile()->doesntExist()) {
-                Profile::factory()->for($user)->private()->forGender($gender)->create([
-                    'avatar_id' => Avatar::factory()->forGender($gender),
-                ]);
+                Profile::factory()->for($user)->incognito()->forGender($gender)->create();
             }
         });
+    }
+
+    /**
+     * Indicate that the member still has to accept the current legal terms.
+     */
+    public function unconsented(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'terms_accepted_at' => null,
+            'privacy_accepted_at' => null,
+            'consent_version' => null,
+        ]);
     }
 
     /**

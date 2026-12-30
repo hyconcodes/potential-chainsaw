@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Media;
-use App\Models\ProfileUnlock;
 use App\Models\User;
 use App\Services\PostService;
 use App\Support\MediaVisibility;
@@ -37,44 +36,22 @@ it('shows post media to a viewer who can see the author', function () {
 
     Livewire::test('pages::feed')
         ->assertSee(route('media.show', $photo))
-        ->assertDontSee('Unlock this profile to see their media.');
+        ->assertDontSee('Media unavailable');
 });
 
-it('hides the media of a locked private author', function () {
+it('shows the media of an incognito author to a signed-in viewer', function () {
     $viewer = socialMediaMember();
-    $owner = User::factory()->privateProfile()->create();
+    $owner = User::factory()->incognitoProfile()->create();
 
     $photo = Media::factory()->for($owner)->create();
 
     $this->actingAs($owner);
 
-    app(PostService::class)->create($owner, 'Private photo post', media: [$photo]);
-
-    $this->actingAs($viewer);
-
-    Livewire::test('pages::feed')
-        ->assertSee('Unlock this profile to see their media.')
-        ->assertDontSee(route('media.show', $photo));
-});
-
-it('shows the media of a private author after unlocking', function () {
-    $viewer = socialMediaMember();
-    $owner = User::factory()->privateProfile()->create();
-
-    $photo = Media::factory()->for($owner)->create();
-
-    $this->actingAs($owner);
-
-    app(PostService::class)->create($owner, 'Private photo post', media: [$photo]);
-
-    ProfileUnlock::factory()->create([
-        'viewer_id' => $viewer->getKey(),
-        'owner_id' => $owner->getKey(),
-    ]);
+    app(PostService::class)->create($owner, 'Incognito photo post', media: [$photo]);
 
     $this->actingAs($viewer);
 
     Livewire::test('pages::feed')
         ->assertSee(route('media.show', $photo))
-        ->assertDontSee('Unlock this profile to see their media.');
+        ->assertDontSee('Media unavailable');
 });

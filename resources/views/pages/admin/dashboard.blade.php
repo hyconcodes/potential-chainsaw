@@ -135,7 +135,7 @@ new #[Layout('layouts::admin')] #[Title('Admin')] class extends AdminComponent
         <a href="{{ route('admin.avatars') }}" class="card flex items-start justify-between gap-4 p-5 transition hover:shadow-lift" wire:navigate>
             <div>
                 <p class="text-[18px] font-semibold text-ink">Avatars</p>
-                <p class="mt-1 text-[14px] leading-relaxed text-muted">The set private members pick from at onboarding.</p>
+                <p class="mt-1 text-[14px] leading-relaxed text-muted">Fallback avatars used when a member has no profile photo.</p>
             </div>
             <span class="icon-btn" aria-hidden="true">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">

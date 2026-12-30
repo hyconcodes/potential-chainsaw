@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\CrushType;
 use App\Models\Plan;
 use App\Services\SettingsService;
+use Database\Seeders\CrushTypesSeeder;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Support\Facades\DB;
@@ -31,4 +33,16 @@ it('seeds the six placeholder plans only once', function () {
     $this->seed(PlansSeeder::class);
 
     expect(Plan::query()->count())->toBe(6);
+});
+
+it('seeds the placeholder Crush types only once', function () {
+    $this->seed(CrushTypesSeeder::class);
+
+    expect(CrushType::query()->count())->toBe(4)
+        ->and(CrushType::query()->where('name', 'Rose')->value('price_coins'))->toBe(30)
+        ->and(CrushType::query()->where('name', 'Rose')->value('recipient_coins'))->toBe(24);
+
+    $this->seed(CrushTypesSeeder::class);
+
+    expect(CrushType::query()->count())->toBe(4);
 });

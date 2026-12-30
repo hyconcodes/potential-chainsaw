@@ -1,7 +1,8 @@
 <?php
 
+use App\Models\Crush;
 use App\Models\User;
-use App\Notifications\ProfileUnlockedNotification;
+use App\Notifications\CrushReceivedNotification;
 use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
@@ -78,7 +79,7 @@ it('refuses push endpoints to guests', function () {
 
 it('adds the web push channel only when vapid keys are configured', function () {
     $user = pushSubscriptionMember();
-    $notification = new ProfileUnlockedNotification;
+    $notification = new CrushReceivedNotification(Crush::factory()->for($user, 'recipient')->create());
 
     config(['webpush.vapid.public_key' => null]);
 
@@ -91,13 +92,15 @@ it('adds the web push channel only when vapid keys are configured', function () 
 
 it('builds discreet push and in-app payloads', function () {
     $user = pushSubscriptionMember();
-    $notification = new ProfileUnlockedNotification;
+    $crush = Crush::factory()->for($user, 'recipient')->create(['type_name' => 'Secret Rose']);
+    $notification = new CrushReceivedNotification($crush);
 
     $payload = $notification->toArray($user);
     $message = $notification->toWebPush($user, $notification);
 
     expect($message)->toBeInstanceOf(WebPushMessage::class)
         ->and($payload)->toHaveKeys(['title', 'body', 'url', 'icon', 'tag'])
-        ->and($payload['title'])->toBe('Profile unlocked')
-        ->and($payload['body'])->toBe('Someone unlocked your profile.');
+        ->and($payload['title'])->toBe('New Crush')
+        ->and($payload['body'])->toBe('Someone sent you a Crush.')
+        ->and(json_encode($payload))->not->toContain('Secret Rose');
 });

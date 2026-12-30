@@ -113,7 +113,7 @@ new #[Title('Notifications')] class extends Component
 
                 <h2 class="mt-4 text-[18px] font-semibold text-ink">Nothing yet</h2>
                 <p class="mt-2 text-[14px] leading-relaxed text-muted">
-                    Messages, unlocks, likes and payment updates will show up here.
+                    Messages, Crushes, likes and payment updates will show up here.
                 </p>
 
                 <a href="{{ route('home') }}" class="btn mt-5" wire:navigate>Start exploring</a>
@@ -140,6 +140,9 @@ new #[Title('Notifications')] class extends Component
                                     @case('unlock')
                                         <rect x="5" y="10" width="14" height="10" rx="2" />
                                         <path d="M8 10V7a4 4 0 0 1 7.5-2" />
+                                        @break
+                                    @case('crush')
+                                        <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20Z" />
                                         @break
                                     @case('user')
                                         <circle cx="12" cy="8" r="3.5" />

@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Enums\Gender;
-use App\Enums\ProfileVisibility;
 use App\Models\Profile;
 use App\Models\School;
 use App\Models\User;
@@ -27,7 +26,7 @@ class ProfileFactory extends Factory
             'user_id' => User::factory(),
             'school_id' => School::factory(),
             'avatar_id' => null,
-            'visibility' => ProfileVisibility::Public,
+            'is_incognito' => false,
             'gender' => $gender,
             'interested_in' => $gender === Gender::Male ? Gender::Female : Gender::Male,
             'date_of_birth' => now()->subYears(fake()->numberBetween(19, 29))->subDays(fake()->numberBetween(0, 360))->toDateString(),
@@ -53,17 +52,13 @@ class ProfileFactory extends Factory
         ];
     }
 
-    public function private(): static
+    /**
+     * Hide this profile from the discovery grid only.
+     */
+    public function incognito(): static
     {
         return $this->state(fn (array $attributes) => [
-            'visibility' => ProfileVisibility::Private,
-        ]);
-    }
-
-    public function public(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'visibility' => ProfileVisibility::Public,
+            'is_incognito' => true,
         ]);
     }
 
@@ -73,7 +68,6 @@ class ProfileFactory extends Factory
     public function incomplete(): static
     {
         return $this->state(fn (array $attributes) => [
-            'visibility' => null,
             'interested_in' => null,
             'bio' => null,
             'school_id' => null,

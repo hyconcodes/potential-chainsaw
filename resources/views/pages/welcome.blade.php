@@ -21,7 +21,7 @@ new #[Layout('layouts::guest')] #[Title('Welcome')] class extends Component
         </h1>
 
         <p class="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-muted">
-            Say hi, post freely, and keep your identity exactly as private as you want it.
+            Send a Crush, post freely, and stay off the dating grid whenever you want.
         </p>
     </div>
 

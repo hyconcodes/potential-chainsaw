@@ -21,13 +21,13 @@ it('lets an administrator save settings', function () {
     $this->assertDatabaseHas('audit_logs', ['action' => 'settings.updated']);
 });
 
-it('rejects an impossible platform fee', function () {
+it('rejects an impossible Crush rate limit', function () {
     $this->actingAs(User::factory()->admin()->create());
 
     Livewire::test('pages::admin.settings')
-        ->set('form.unlock_admin_fee_percent', '150')
+        ->set('form.crush_per_hour', '0')
         ->call('save')
-        ->assertHasErrors(['form.unlock_admin_fee_percent']);
+        ->assertHasErrors(['form.crush_per_hour']);
 });
 
 it('keeps a nullable rate empty', function () {

@@ -8,7 +8,6 @@ use App\Models\School;
 use App\Models\User;
 use App\Services\DiscoveryService;
 use App\Services\SettingsService;
-use App\Services\WalletService;
 use Livewire\Livewire;
 
 function discoveryViewer(): User
@@ -186,7 +185,24 @@ it('renders distance labels without sending coordinates to the browser', functio
         ->assertDontSee('3.3792');
 });
 
-it('says hi from a card through a free conversation', function () {
+it('excludes incognito members from discovery', function () {
+    $viewer = discoveryViewer();
+
+    $hidden = discoveryWoman([], ['username' => 'hidden']);
+    $hidden->profile->update(['is_incognito' => true]);
+
+    $visible = discoveryWoman([], ['username' => 'visible']);
+
+    $page = app(DiscoveryService::class)->page($viewer, [], 1, 18);
+
+    expect($page['profiles']->pluck('username')->all())
+        ->toContain('visible')
+        ->not->toContain('hidden');
+
+    expect($visible->exists)->toBeTrue();
+});
+
+it('opens the Crush sheet from a card', function () {
     $viewer = User::factory()->onboarded()->create();
     $viewer->profile->update([
         'interested_in' => Gender::Female,
@@ -199,37 +215,9 @@ it('says hi from a card through a free conversation', function () {
     $this->actingAs($viewer);
 
     Livewire::test('pages::home')
-        ->call('sayHi', $woman->id)
-        ->assertRedirect(route('chats.show', Conversation::query()->firstOrFail()));
-
-    $conversation = Conversation::query()->firstOrFail();
-
-    expect($conversation->messages()->count())->toBe(1)
-        ->and($conversation->messages()->first()->isHi())->toBeTrue()
-        ->and(app(WalletService::class)->walletFor($viewer)->total())->toBe(0);
-});
-
-it('opens the unlock sheet when a private card says hi', function () {
-    $viewer = User::factory()->onboarded()->create();
-    $viewer->profile->update([
-        'interested_in' => Gender::Female,
-        'lat' => 6.5244,
-        'lng' => 3.3792,
-    ]);
-
-    $private = User::factory()->privateProfile(Gender::Female)->create(['username' => 'private-amaka']);
-    $private->profile->update([
-        'interested_in' => Gender::Male,
-        'lat' => 6.5244,
-        'lng' => 3.3792,
-    ]);
-
-    $this->actingAs($viewer);
-
-    Livewire::test('pages::home')
-        ->call('sayHi', $private->id)
-        ->assertSet('unlockUserId', $private->id)
-        ->assertDispatched('open-sheet', name: 'unlock');
+        ->call('openCrush', $woman->id)
+        ->assertSet('crushRecipientId', $woman->id)
+        ->assertDispatched('open-sheet', name: 'crush');
 
     expect(Conversation::query()->count())->toBe(0);
 });

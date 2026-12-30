@@ -66,7 +66,7 @@ new #[Title('Payment')] class extends Component
 
                 <h2 class="mt-5 text-[24px] font-bold tracking-tight text-ink">Coins added</h2>
                 <p class="mt-2 max-w-sm text-[15px] leading-relaxed text-muted">
-                    {{ number_format($payment->coins) }} coins are now in your wallet. They're ready for unlocks and messages.
+                    {{ number_format($payment->coins) }} coins are now in your wallet. They're ready for Crushes and messages.
                 </p>
 
                 <div class="mt-6 w-full space-y-3">

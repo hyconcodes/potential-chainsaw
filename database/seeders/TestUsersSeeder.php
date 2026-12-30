@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Enums\Gender;
-use App\Enums\ProfileVisibility;
 use App\Enums\UserRole;
 use App\Enums\WalletBucket;
 use App\Enums\WalletEntryType;
@@ -15,7 +14,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Development-only accounts for exercising discovery, chat, unlock, transfer
+ * Development-only accounts for exercising discovery, chat, Crush, transfer
  * and moderation flows. Running it again updates the same 100 accounts rather
  * than creating duplicates, so it is safe to repeat.
  *
@@ -205,6 +204,9 @@ class TestUsersSeeder extends Seeder
                     'pin_locked_until' => null,
                     'school_email' => $verified ? $username.'@student.barnee.test' : null,
                     'school_verified_at' => $verified ? now()->subDays(($index % 20) + 1) : null,
+                    'terms_accepted_at' => now(),
+                    'privacy_accepted_at' => now(),
+                    'consent_version' => config('legal.version'),
                     'warned_at' => null,
                     'suspended_at' => null,
                     'banned_at' => null,
@@ -228,7 +230,7 @@ class TestUsersSeeder extends Seeder
                     [
                         'school_id' => $school->getKey(),
                         'avatar_id' => null,
-                        'visibility' => $index % 5 === 0 ? ProfileVisibility::Private : ProfileVisibility::Public,
+                        'is_incognito' => $index % 5 === 0,
                         'gender' => $gender,
                         'interested_in' => $gender === Gender::Male ? Gender::Female : Gender::Male,
                         'date_of_birth' => now()

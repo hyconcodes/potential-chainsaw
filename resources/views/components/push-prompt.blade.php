@@ -80,7 +80,7 @@
                 <div class="min-w-0">
                     <h2 id="push-prompt-title" class="text-[22px] font-bold tracking-tight text-ink">Get notified</h2>
                     <p class="mt-1 text-[14px] leading-relaxed text-muted">
-                        When someone replies, unlocks your profile or sends coins. No names on your lock screen.
+                        When someone replies, sends a Crush or sends coins. No names on your lock screen.
                     </p>
                 </div>
             </div>

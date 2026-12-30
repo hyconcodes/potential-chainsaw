@@ -1,3 +1,5 @@
+> Product update: there are no private profiles, locked media or Unlock sheets. Every profile is public to signed-in members; Incognito hides a member from Discover only. Use the Crush flow in `PRODUCT_SPEC.md`; where this reference mentions unlock/private/lock, treat it as historical.
+
 # Component catalog
 
 Blade components live in `resources/views/components/`. Snippets below are **reference recipes**: adapt names to the real classes (`MediaVisibility`, DTOs, Livewire components) and keep the class lists on tokens. Add any new component here when you create it.

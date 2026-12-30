@@ -1,9 +1,6 @@
 <?php
 
-use App\Exceptions\InsufficientCoinsException;
-use App\Exceptions\MessagingBlockedException;
-use App\Exceptions\ProfileLockedException;
-use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesCrushes;
 use App\Livewire\Concerns\HandlesReports;
 use App\Models\Block;
 use App\Models\Comment;
@@ -14,7 +11,6 @@ use App\Services\ChatService;
 use App\Services\FeedService;
 use App\Services\FollowService;
 use App\Services\PostService;
-use App\Services\UnlockService;
 use App\Support\Media\ProfileView;
 use App\Support\MediaVisibility;
 use Livewire\Attributes\Computed;
@@ -22,7 +18,7 @@ use Livewire\Component;
 
 new class extends Component
 {
-    use HandlesReports;
+    use HandlesCrushes, HandlesReports;
 
     public int $profileUserId = 0;
 
@@ -31,8 +27,6 @@ new class extends Component
     public string $postSubTab = 'posts';
 
     public int $socialBatch = 1;
-
-    public ?int $unlockUserId = null;
 
     public function mount(string $username): void
     {
@@ -106,12 +100,6 @@ new class extends Component
         return $this->profileView->media->where('type', \App\Enums\MediaType::Video)->values();
     }
 
-    #[Computed]
-    public function unlockPrice(): int
-    {
-        return (int) app(\App\Services\SettingsService::class)->get('unlock_price_coins');
-    }
-
     /**
      * @return array{posts: int, followers: int, following: int}
      */
@@ -158,24 +146,6 @@ new class extends Component
     public function hasMoreSocial(): bool
     {
         return $this->social['has_more'];
-    }
-
-    #[Computed]
-    public function walletBalance(): int
-    {
-        return (int) (auth()->user()->wallet?->total() ?? 0);
-    }
-
-    #[Computed]
-    public function unlockUser(): ?User
-    {
-        if ($this->unlockUserId === null) {
-            return null;
-        }
-
-        return User::query()
-            ->with(['profile.avatar', 'profile.profilePicture'])
-            ->find($this->unlockUserId);
     }
 
     public function showTab(string $tab): void
@@ -243,64 +213,6 @@ new class extends Component
         $this->dispatch('toast', message: 'Post deleted.');
     }
 
-    public function openUnlock(int $userId): void
-    {
-        $this->unlockUserId = $userId;
-
-        unset($this->unlockUser);
-
-        $this->dispatch('open-sheet', name: 'unlock');
-    }
-
-    public function unlockProfile(): void
-    {
-        $owner = $this->unlockUser;
-
-        if ($owner === null) {
-            return;
-        }
-
-        try {
-            app(UnlockService::class)->unlock(auth()->user(), $owner);
-        } catch (SubscriptionRequiredException) {
-            $this->dispatch(
-                'toast',
-                message: 'Buy a coin plan before unlocking profiles.',
-                actionLabel: 'See plans',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (InsufficientCoinsException $exception) {
-            $this->dispatch(
-                'toast',
-                message: "Not enough coins. You need {$exception->required}.",
-                actionLabel: 'Top up',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        $this->unlockUserId = null;
-
-        unset(
-            $this->unlockUser,
-            $this->profileView,
-            $this->profileUser,
-            $this->profile,
-            $this->social,
-            $this->hasMoreSocial,
-        );
-
-        $this->dispatch('close-sheet');
-        $this->dispatch('toast', message: 'Profile unlocked.');
-    }
-
     public function block(): void
     {
         abort_if($this->isSelf, 403);
@@ -310,61 +222,9 @@ new class extends Component
             'blocked_id' => $this->profileUserId,
         ]);
 
+        app(\App\Services\CrushService::class)->closePendingBetween(auth()->user(), $this->profileUser);
+
         $this->redirect(route('home'), navigate: true);
-    }
-
-    public function requestUnlock(): void
-    {
-        $owner = $this->profileUser;
-
-        try {
-            app(UnlockService::class)->unlock(auth()->user(), $owner);
-        } catch (SubscriptionRequiredException) {
-            $this->dispatch(
-                'toast',
-                message: 'Buy a coin plan before unlocking profiles.',
-                actionLabel: 'See plans',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (InsufficientCoinsException $exception) {
-            $this->dispatch(
-                'toast',
-                message: "Not enough coins. You need {$exception->required}.",
-                actionLabel: 'Top up',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        unset($this->profileView, $this->profileUser, $this->profile);
-
-        $this->dispatch('toast', message: 'Profile unlocked. Say hi, it is free.');
-    }
-
-    public function sayHi(): void
-    {
-        abort_if($this->isSelf, 403);
-
-        try {
-            $conversation = app(ChatService::class)->sayHi(auth()->user(), $this->profileUser);
-        } catch (ProfileLockedException) {
-            $this->dispatch('toast', message: 'Unlock this profile before saying hi.');
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        $this->redirect(route('chats.show', $conversation), navigate: true);
     }
 
     #[Computed]
@@ -376,10 +236,8 @@ new class extends Component
 ?>
 
 @php
-    $view = $this->profileView;
     $profile = $this->profile;
     $owner = $this->profileUser;
-    $locked = $view->locked;
 @endphp
 
 <div>
@@ -403,56 +261,7 @@ new class extends Component
         @endunless
     </header>
 
-    @if ($locked)
-        <main class="px-6 pt-8">
-            <div class="flex flex-col items-center text-center">
-                <x-user-avatar :user="$owner" :size="120" shape="stadium" />
-
-                <div class="mt-5 flex items-center gap-2">
-                    <h2 class="text-[24px] font-bold tracking-tight text-ink">&#64;{{ $owner->username }}</h2>
-
-                    <span class="chip" aria-label="Private profile">
-                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="5" y="10" width="14" height="10" rx="2.5" />
-                            <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
-                        </svg>
-                        Private
-                    </span>
-                </div>
-
-                <p class="mt-1 text-[14px] text-muted">
-                    {{ $profile->age() }} &middot; {{ $profile->locationLabel() ?? 'Campus' }}
-                </p>
-            </div>
-
-            <div class="card mt-8 p-6">
-                <h3 class="text-[19px] font-bold tracking-tight text-ink">Unlock this profile</h3>
-                <p class="mt-2 text-[14px] leading-relaxed text-muted">
-                    See &#64;{{ $owner->username }}&rsquo;s photos, videos and full profile. One payment, permanent for you.
-                </p>
-
-                <div class="mt-5 flex items-center justify-between gap-3">
-                    <x-coin-pill :amount="$this->unlockPrice" />
-
-                    @php($balance = (int) (auth()->user()->wallet?->total() ?? 0))
-                    <span class="text-[13px] font-medium text-muted">Your balance: {{ number_format($balance) }}</span>
-                </div>
-
-                <div class="mt-5 space-y-3">
-                    @if (! auth()->user()->hasSubscribed())
-                        <a href="{{ route('plans') }}" class="btn" wire:navigate>Get coins to continue</a>
-                    @elseif ($balance < $this->unlockPrice)
-                        <a href="{{ route('plans') }}" class="btn" wire:navigate>Top up coins</a>
-                    @else
-                        <x-ui.button type="button" wire:click="requestUnlock">Unlock for {{ number_format($this->unlockPrice) }} coins</x-ui.button>
-                    @endif
-
-                    <a href="{{ route('home') }}" class="btn btn-secondary" wire:navigate>Not now</a>
-                </div>
-            </div>
-        </main>
-    @else
-        <main class="px-4 pt-6">
+    <main class="px-4 pt-6">
             <div class="flex flex-col items-center text-center">
                 <x-user-avatar :user="$owner" :size="120" shape="stadium" />
 
@@ -460,7 +269,7 @@ new class extends Component
                     <h2 class="text-[24px] font-bold tracking-tight text-ink">&#64;{{ $owner->username }}</h2>
 
                     @if ($this->isSelf)
-                        <span class="chip">{{ $profile->visibility?->label() }}</span>
+                        <span class="chip">{{ $profile->isIncognito() ? 'Incognito' : 'Visible' }}</span>
                     @endif
                 </div>
 
@@ -510,13 +319,22 @@ new class extends Component
                             {{ $this->isFollowing ? 'Following' : 'Follow' }}
                         </button>
 
-                        <x-ui.button type="button" wire:click="sayHi" wire:loading.attr="disabled" wire:target="sayHi" class="!h-11 flex-1">
-                            @if ($this->existingConversation)
-                                Chat
-                            @else
-                                <span aria-hidden="true">&#128075;</span> Say hi
-                            @endif
-                        </x-ui.button>
+                        @if ($this->existingConversation)
+                            <a href="{{ route('chats.show', $this->existingConversation) }}" wire:navigate class="btn !h-11 flex-1">Chat</a>
+                        @else
+                            <x-ui.button
+                                type="button"
+                                wire:click="openCrush({{ $profileUserId }})"
+                                wire:loading.attr="disabled"
+                                wire:target="openCrush"
+                                class="!h-11 flex-1"
+                            >
+                                <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 20s-7-4.5-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.5 12 20 12 20Z" />
+                                </svg>
+                                Send a Crush
+                            </x-ui.button>
+                        @endif
                     </div>
                 @endunless
             </div>
@@ -692,14 +510,15 @@ new class extends Component
                 <a href="{{ route('me') }}" class="btn btn-secondary mt-6" wire:navigate>Account settings</a>
             @endif
         </main>
-    @endif
 
-    @if ($this->unlockUser)
-        <x-unlock-sheet
-            :user="$this->unlockUser"
-            :price="$this->unlockPrice"
-            :balance="$this->walletBalance"
+    @if ($this->crushRecipient)
+        <x-crush-sheet
+            :recipient="$this->crushRecipient"
+            :types="$this->crushTypes"
+            :selected-id="$this->crushTypeId"
+            :balance="$this->crushWalletBalance"
             :has-subscribed="auth()->user()->hasSubscribed()"
+            :pending="$this->hasPendingCrush"
         />
     @endif
 

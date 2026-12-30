@@ -1,22 +1,20 @@
 <?php
 
-use App\Exceptions\InsufficientCoinsException;
-use App\Exceptions\MessagingBlockedException;
-use App\Exceptions\ProfileLockedException;
-use App\Exceptions\SubscriptionRequiredException;
+use App\Livewire\Concerns\HandlesCrushes;
 use App\Models\Conversation;
+use App\Models\Crush;
 use App\Models\School;
 use App\Models\User;
-use App\Services\ChatService;
 use App\Services\DiscoveryService;
 use App\Services\SettingsService;
-use App\Services\UnlockService;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Discover')] class extends Component
 {
+    use HandlesCrushes;
+
     public string $schoolId = '';
 
     public string $ageMin = '';
@@ -27,8 +25,6 @@ new #[Title('Discover')] class extends Component
 
     public int $batch = 1;
 
-    public ?int $unlockUserId = null;
-
     #[Computed]
     public function user(): \App\Models\User
     {
@@ -36,7 +32,6 @@ new #[Title('Discover')] class extends Component
             'profile.school',
             'profile.avatar',
             'wallet',
-            'unlocksMade',
             'blocksMade',
             'blocksReceived',
         ]);
@@ -97,6 +92,19 @@ new #[Title('Discover')] class extends Component
     }
 
     /**
+     * @return \Illuminate\Support\Collection<int, bool>
+     */
+    #[Computed]
+    public function pendingCrushMap(): \Illuminate\Support\Collection
+    {
+        return Crush::query()
+            ->pending()
+            ->sentBy($this->user)
+            ->get(['recipient_id'])
+            ->mapWithKeys(fn (Crush $crush): array => [(int) $crush->recipient_id => true]);
+    }
+
+    /**
      * @return \Illuminate\Support\Collection<int, School>
      */
     #[Computed]
@@ -109,24 +117,6 @@ new #[Title('Discover')] class extends Component
     public function walletBalance(): int
     {
         return (int) ($this->user->wallet?->total() ?? 0);
-    }
-
-    #[Computed]
-    public function unlockUser(): ?User
-    {
-        if ($this->unlockUserId === null) {
-            return null;
-        }
-
-        return User::query()
-            ->with(['profile.avatar', 'profile.profilePicture'])
-            ->find($this->unlockUserId);
-    }
-
-    #[Computed]
-    public function unlockPrice(): int
-    {
-        return max(0, (int) app(SettingsService::class)->get('unlock_price_coins'));
     }
 
     #[Computed]
@@ -192,93 +182,9 @@ new #[Title('Discover')] class extends Component
         }
     }
 
-    public function sayHi(int $userId): void
-    {
-        $recipient = User::query()->with('profile')->find($userId);
-
-        if ($recipient === null) {
-            return;
-        }
-
-        try {
-            $conversation = app(ChatService::class)->sayHi($this->user, $recipient);
-        } catch (ProfileLockedException) {
-            $this->unlockUserId = $recipient->getKey();
-            $this->dispatch('open-sheet', name: 'unlock');
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        session()->flash('push-prompt', true);
-
-        $this->redirect(route('chats.show', $conversation), navigate: true);
-    }
-
-    public function unlockAndSayHi(): void
-    {
-        $owner = $this->unlockUser;
-
-        if ($owner === null) {
-            return;
-        }
-
-        try {
-            app(UnlockService::class)->unlock($this->user, $owner);
-        } catch (SubscriptionRequiredException) {
-            $this->dispatch(
-                'toast',
-                message: 'Buy a coin plan before unlocking profiles.',
-                actionLabel: 'See plans',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (InsufficientCoinsException $exception) {
-            $this->dispatch(
-                'toast',
-                message: "Not enough coins. You need {$exception->required}.",
-                actionLabel: 'Top up',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        unset(
-            $this->user,
-            $this->discovery,
-            $this->profiles,
-            $this->hasMore,
-            $this->conversationMap,
-            $this->unlockUser,
-        );
-
-        try {
-            $conversation = app(ChatService::class)->sayHi($this->user, $owner->fresh(['profile']));
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        $this->dispatch('close-sheet');
-
-        session()->flash('push-prompt', true);
-
-        $this->redirect(route('chats.show', $conversation), navigate: true);
-    }
-
     private function refreshDiscovery(): void
     {
-        unset($this->discovery, $this->profiles, $this->hasMore, $this->conversationMap);
+        unset($this->discovery, $this->profiles, $this->hasMore, $this->conversationMap, $this->pendingCrushMap);
     }
 };
 ?>
@@ -401,7 +307,8 @@ new #[Title('Discover')] class extends Component
                     <x-profile-card
                         :user="$profileUser"
                         :distance-label="$profileUser->distance_label"
-                        :has-conversation="$this->conversationMap->has($profileUser->getKey())"
+                        :conversation-id="$this->conversationMap->get($profileUser->getKey())"
+                        :has-pending-crush="$this->pendingCrushMap->has($profileUser->getKey())"
                         wire:key="card-{{ $profileUser->getKey() }}"
                     />
                 @endforeach
@@ -480,44 +387,14 @@ new #[Title('Discover')] class extends Component
         </form>
     </x-sheet>
 
-    <x-sheet name="unlock" title="Unlock this profile">
-        @if ($this->unlockUser)
-            @php($owner = $this->unlockUser)
-
-            <div class="mt-4 flex items-center gap-4">
-                <x-user-avatar :user="$owner" :size="64" />
-
-                <div class="min-w-0">
-                    <h3 class="truncate text-[18px] font-bold tracking-tight text-ink">&#64;{{ $owner->username }}</h3>
-                    <p class="mt-1 text-[13px] text-muted">
-                        {{ $owner->profile?->age() }} &middot; {{ $owner->profile?->locationLabel() ?? 'Campus' }}
-                    </p>
-                </div>
-            </div>
-
-            <p class="mt-4 text-[14px] leading-relaxed text-muted">
-                See their photos and full profile, then say hi for free. One payment, permanent for you.
-            </p>
-
-            <div class="mt-4 flex items-center justify-between gap-3">
-                <x-coin-pill :amount="$this->unlockPrice" />
-                <span class="text-[13px] font-medium text-muted">Your balance: {{ number_format($this->walletBalance) }}</span>
-            </div>
-
-            <div class="mt-5 space-y-3">
-                @if (! $this->user->hasSubscribed())
-                    <a href="{{ route('plans') }}" class="btn" wire:navigate>Get coins to continue</a>
-                @elseif ($this->walletBalance < $this->unlockPrice)
-                    <a href="{{ route('plans') }}" class="btn" wire:navigate>Top up coins</a>
-                @else
-                    <x-ui.button type="button" wire:click="unlockAndSayHi" wire:loading.attr="disabled" wire:target="unlockAndSayHi">
-                        <span wire:loading.remove wire:target="unlockAndSayHi">Unlock for {{ number_format($this->unlockPrice) }} coins</span>
-                        <span wire:loading wire:target="unlockAndSayHi">Unlocking&hellip;</span>
-                    </x-ui.button>
-                @endif
-
-                <button type="button" class="btn btn-secondary" x-on:click="$dispatch('close-sheet')">Not now</button>
-            </div>
-        @endif
-    </x-sheet>
+    @if ($this->crushRecipient)
+        <x-crush-sheet
+            :recipient="$this->crushRecipient"
+            :types="$this->crushTypes"
+            :selected-id="$this->crushTypeId"
+            :balance="$this->crushWalletBalance"
+            :has-subscribed="$this->user->hasSubscribed()"
+            :pending="$this->hasPendingCrush"
+        />
+    @endif
 </div>

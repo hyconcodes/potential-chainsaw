@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureConsent;
 use App\Http\Middleware\TouchLastActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo('/home');
         $middleware->validateCsrfTokens(except: ['payments/bachs/webhook']);
+        $middleware->alias(['consent' => EnsureConsent::class]);
         $middleware->web(append: [EnsureAccountIsActive::class, TouchLastActive::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -153,7 +153,7 @@ new #[Layout('layouts::admin')] #[Title('Ledger')] class extends AdminComponent
                     {{ trim($search) === '' && $type === '' && $bucket === '' ? 'No ledger entries yet' : 'No matching entries' }}
                 </h2>
                 <p class="mt-2 max-w-sm text-[14px] leading-relaxed text-muted">
-                    {{ trim($search) === '' && $type === '' && $bucket === '' ? 'Purchases, unlocks, messages and payouts will appear here as coins move.' : 'Try another search, type or bucket.' }}
+                    {{ trim($search) === '' && $type === '' && $bucket === '' ? 'Purchases, Crushes, messages and payouts will appear here as coins move.' : 'Try another search, type or bucket.' }}
                 </p>
             </div>
         @else

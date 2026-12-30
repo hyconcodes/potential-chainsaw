@@ -53,7 +53,7 @@ class AuthorPresenter
 
         return new AuthorView(
             anonymous: false,
-            locked: $avatar->locked,
+            locked: false,
             isSelf: $viewer !== null && $viewer->is($author),
             showAnonymousChip: false,
             userId: $author->getKey(),

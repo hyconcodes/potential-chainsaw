@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\Gender;
-use App\Enums\ProfileVisibility;
 use Database\Factories\ProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'user_id',
     'school_id',
     'avatar_id',
-    'visibility',
+    'is_incognito',
     'gender',
     'interested_in',
     'date_of_birth',
@@ -42,7 +41,7 @@ class Profile extends Model
     protected function casts(): array
     {
         return [
-            'visibility' => ProfileVisibility::class,
+            'is_incognito' => 'boolean',
             'gender' => Gender::class,
             'interested_in' => Gender::class,
             'date_of_birth' => 'date',
@@ -95,14 +94,14 @@ class Profile extends Model
             ->where('type', 'photo');
     }
 
-    public function isPublic(): bool
+    public function isIncognito(): bool
     {
-        return $this->visibility === ProfileVisibility::Public;
+        return $this->is_incognito;
     }
 
-    public function isPrivate(): bool
+    public function isDiscoverable(): bool
     {
-        return $this->visibility === ProfileVisibility::Private;
+        return $this->isOnboarded() && ! $this->isIncognito();
     }
 
     public function isOnboarded(): bool

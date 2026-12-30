@@ -1,7 +1,8 @@
 <?php
 
+use App\Models\Crush;
 use App\Models\User;
-use App\Notifications\ProfileUnlockedNotification;
+use App\Notifications\CrushReceivedNotification;
 use App\Notifications\TransferReceivedNotification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -17,13 +18,15 @@ function notificationPageMember(): User
 
 it('lists notifications with an unread count', function () {
     $user = notificationPageMember();
-    $user->notify(new ProfileUnlockedNotification);
+    $crush = Crush::factory()->for($user, 'recipient')->create();
+
+    $user->notify(new CrushReceivedNotification($crush));
     $user->notify(new TransferReceivedNotification);
 
     $this->actingAs($user);
 
     Livewire::test('pages::notifications')
-        ->assertSee('Profile unlocked')
+        ->assertSee('New Crush')
         ->assertSee('Coins received')
         ->assertSee('2 unread')
         ->assertSee('Mark all read');
@@ -41,7 +44,7 @@ it('shows an empty state when there is nothing to read', function () {
 
 it('marks a notification read and opens its in-app link', function () {
     $user = notificationPageMember();
-    $user->notify(new ProfileUnlockedNotification);
+    $user->notify(new TransferReceivedNotification);
 
     $notification = $user->notifications()->sole();
 
@@ -56,7 +59,9 @@ it('marks a notification read and opens its in-app link', function () {
 
 it('marks every notification read at once', function () {
     $user = notificationPageMember();
-    $user->notify(new ProfileUnlockedNotification);
+    $crush = Crush::factory()->for($user, 'recipient')->create();
+
+    $user->notify(new CrushReceivedNotification($crush));
     $user->notify(new TransferReceivedNotification);
 
     $this->actingAs($user);
@@ -72,7 +77,7 @@ it('marks every notification read at once', function () {
 
 it('refuses to open a notification that belongs to another member', function () {
     $owner = notificationPageMember();
-    $owner->notify(new ProfileUnlockedNotification);
+    $owner->notify(new TransferReceivedNotification);
 
     $notification = $owner->notifications()->sole();
 

@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             PlansSeeder::class,
             SchoolsSeeder::class,
+            CrushTypesSeeder::class,
         ]);
 
         app(WalletService::class)->platformWallet();

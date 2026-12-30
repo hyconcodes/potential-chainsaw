@@ -40,7 +40,6 @@ new #[Title('Chat')] class extends Component
         return auth()->user()->fresh([
             'profile.avatar',
             'wallet',
-            'unlocksMade',
             'blocksMade',
             'blocksReceived',
         ]);
@@ -150,6 +149,8 @@ new #[Title('Chat')] class extends Component
             'blocked_id' => $other->getKey(),
         ]);
 
+        app(\App\Services\CrushService::class)->closePendingBetween($this->viewer, $other);
+
         $this->redirect(route('chats.index'), navigate: true);
     }
 };
@@ -209,7 +210,7 @@ new #[Title('Chat')] class extends Component
     <main class="flex min-h-[calc(100dvh-11rem)] flex-col">
         <div class="flex-1 space-y-1 px-4 pt-4">
             @if ($this->messages->isEmpty())
-                <p class="py-10 text-center text-[14px] text-muted">Say hello. Your first Hi is free.</p>
+                <p class="py-10 text-center text-[14px] text-muted">Say hello.</p>
             @endif
 
             @foreach ($this->messages as $index => $message)
@@ -219,9 +220,15 @@ new #[Title('Chat')] class extends Component
                             <span aria-hidden="true">&#128075;</span> Hi
                         </span>
                     </div>
+                @elseif ($message->isCrush())
+                    <div class="flex justify-center py-1.5" wire:key="message-{{ $message->getKey() }}">
+                        <span class="chip chip-info">
+                            {{ $message->body }} accepted
+                        </span>
+                    </div>
                 @else
                     @php($next = $this->messages[$index + 1] ?? null)
-                    @php($lastInGroup = $next === null || $next->isHi() || (int) $next->sender_id !== (int) $message->sender_id)
+                    @php($lastInGroup = $next === null || $next->isHi() || $next->isCrush() || (int) $next->sender_id !== (int) $message->sender_id)
 
                     <div wire:key="message-{{ $message->getKey() }}">
                         <x-chat-bubble
@@ -272,7 +279,7 @@ new #[Title('Chat')] class extends Component
             <div class="mt-1.5 flex items-center justify-between gap-3 px-1">
                 <p class="text-[11px] text-muted">
                     @if (! $this->viewer->hasSubscribed())
-                        Buy coins to reply &middot; your first Hi is free
+                        Buy coins to reply
                     @elseif ($this->messageCost > 0)
                         {{ $this->messageCost }} coins per message
                     @else
@@ -289,7 +296,7 @@ new #[Title('Chat')] class extends Component
 
     <x-sheet name="subscribe" title="Buy coins to keep chatting">
         <p class="mt-2 text-[14px] leading-relaxed text-muted">
-            Your first Hi is free. Replying with a text message costs coins, so grab a plan to keep the conversation going.
+            Chat messages cost coins, so grab a plan to keep the conversation going.
         </p>
 
         <div class="mt-5 space-y-3">

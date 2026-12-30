@@ -143,7 +143,7 @@ new #[Layout('layouts::admin')] #[Title('Avatars')] class extends AdminComponent
 
                 <h2 class="mt-5 text-[20px] font-bold tracking-tight text-ink">No avatars yet</h2>
                 <p class="mt-2 max-w-sm text-[14px] leading-relaxed text-muted">
-                    Upload a few per gender so private members have something to choose from at onboarding.
+                    Upload a few per gender as fallback avatars when a member has no profile photo.
                 </p>
             </div>
         @else
@@ -173,7 +173,7 @@ new #[Layout('layouts::admin')] #[Title('Avatars')] class extends AdminComponent
                                     type="button"
                                     class="text-[13px] font-semibold text-danger"
                                     wire:click="delete({{ $avatar->id }})"
-                                    wire:confirm="Remove this avatar? It will disappear from private profiles."
+                                    wire:confirm="Remove this avatar? It will disappear from profiles that use it as a fallback."
                                 >
                                     Delete
                                 </button>

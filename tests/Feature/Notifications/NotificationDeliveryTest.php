@@ -17,7 +17,6 @@ use App\Services\PostService;
 use App\Services\SchoolVerificationService;
 use App\Services\SettingsService;
 use App\Services\TransferService;
-use App\Services\UnlockService;
 use App\Services\WithdrawalService;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
@@ -59,25 +58,6 @@ function notificationWithdrawalsOpen(): void
     ]);
 }
 
-it('notifies a member of a Hi without revealing the sender or any message text', function () {
-    $sender = notificationMember(['name' => 'Chidi Okeke', 'username' => 'chidi']);
-    $recipient = notificationMember();
-
-    app(ChatService::class)->sayHi($sender, $recipient);
-
-    $data = notificationData($recipient);
-
-    expect($data)->toHaveKeys(['title', 'body', 'url', 'icon', 'tag'])
-        ->and($data['title'])->toBe('New message')
-        ->and($data['body'])->toBe('You have a new message.');
-
-    $payload = json_encode($data);
-
-    expect($payload)->not->toContain('Chidi')
-        ->and($payload)->not->toContain('chidi')
-        ->and($payload)->not->toContain('Hi');
-});
-
 it('notifies the recipient of a paid message', function () {
     $sender = User::factory()->subscribed()->onboarded()->create();
     Wallet::factory()->for($sender)->withBalances(30)->create();
@@ -92,17 +72,6 @@ it('notifies the recipient of a paid message', function () {
     expect($data['title'])->toBe('New message')
         ->and($data['url'])->toBe(route('chats.show', $conversation))
         ->and(json_encode($data))->not->toContain('See you at the library.');
-});
-
-it('notifies the owner when their private profile is unlocked', function () {
-    $viewer = User::factory()->subscribed()->onboarded()->create();
-    Wallet::factory()->for($viewer)->withBalances(100)->create();
-
-    $owner = User::factory()->privateProfile()->create();
-
-    app(UnlockService::class)->unlock($viewer, $owner->fresh());
-
-    expect(notificationData($owner)['title'])->toBe('Profile unlocked');
 });
 
 it('notifies a member when someone follows them', function () {
@@ -247,10 +216,13 @@ it('never leaks anonymous authorship through a notification payload', function (
 });
 
 it('does not notify suspended or banned members', function () {
-    $sender = notificationMember();
+    $sender = User::factory()->subscribed()->onboarded()->create();
+    Wallet::factory()->for($sender)->withBalances(30)->create();
+
     $suspended = User::factory()->onboarded()->suspended()->create();
 
-    app(ChatService::class)->sayHi($sender, $suspended);
+    $conversation = app(ChatService::class)->open($sender, $suspended);
+    app(ChatService::class)->sendText($sender, $conversation, 'Hello');
 
     expect($suspended->notifications()->count())->toBe(0);
 });

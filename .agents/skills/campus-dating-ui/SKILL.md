@@ -1,11 +1,13 @@
 ---
 name: campus-dating-ui
-description: UI and design system for Barnee (BAR-nee), the campus dating + anonymous social app (Laravel monolith, Livewire, Tailwind, mobile-first PWA). Use this skill whenever creating or editing ANY user-facing screen or component in this project - Blade views, Livewire components, Tailwind styles, the profile grid and Hi button, unlock and subscribe sheets, chat, feed, posts and comments, anonymous "U" avatars, wallet and coin screens, onboarding, forms, toasts, empty and loading states, or the PWA shell. Also use it to review UI for consistency. It provides design tokens, component specs, screen layouts, and the rules for showing public vs private identity correctly. Use it even when the request is just "build the page" or "style this".
+description: UI and design system for Barnee (BAR-nee), the campus dating + anonymous social app (Laravel monolith, Livewire, Tailwind, mobile-first PWA). Use this skill whenever creating or editing ANY user-facing screen or component in this project - Blade views, Livewire components, Tailwind styles, the profile grid and Crush button, Crush and subscribe sheets, chat, feed, posts and comments, anonymous "U" avatars, wallet and coin screens, onboarding, forms, toasts, empty and loading states, or the PWA shell. Also use it to review UI for consistency. It provides design tokens, component specs, screen layouts, and the rules for public profiles, Incognito and consent correctly. Use it even when the request is just "build the page" or "style this".
 ---
 
 # Barnee UI
 
-Design system for a soft, rounded, photo-forward mobile app. Adapted from a study of current concept-app UI (pastel washes, pill shapes, one confident accent, depth from shadows instead of borders) and fitted to this product: a **3-column profile grid**, **private/public identity**, **coins**, and an **anonymous social feed**.
+Design system for a soft, rounded, photo-forward mobile app. Adapted from a study of current concept-app UI (pastel washes, pill shapes, one confident accent, depth from shadows instead of borders) and fitted to this product: a **3-column profile grid**, **public profiles with Incognito**, **Crushes and coins**, and an **anonymous social feed**.
+
+> Product update: there are no private profiles, locked media or paid unlocks. Every profile is public to signed-in members; Incognito hides a member from Discover only. Replace old unlock/private/lock guidance in the reference files with the Crush flow in `PRODUCT_SPEC.md`.
 
 Stack facts: Laravel monolith, **Livewire + Tailwind + Alpine**, no SPA, mobile-first installable PWA. Check `package.json` for the Tailwind major version before writing config (v4 uses `@theme` in CSS; v3 uses `tailwind.config.js`). Product rules live in `PRODUCT_SPEC.md`; this skill only covers how it looks and behaves in the UI.
 
@@ -36,14 +38,14 @@ References (read only what you need):
 - **One primary action:** full-width pill, 54px tall, one per screen. Secondary actions are text links or `btn-secondary`.
 - **Navigation:** floating pill dock, not an edge-to-edge tab bar. Active tab = filled pill with icon + label.
 - **Rhythm:** 8pt grid, 16-20px side padding on dense screens (grid, feed) and 24px on onboarding/forms, 24-32px section gaps.
-- **Decoration:** sparse. A sparkle, a sticker, or one soft wash per hero. Emoji only as reaction bubbles, the Hi button, and the Hi system message - never as functional icons. Use inline SVG line icons (stroke 1.75) for everything else.
+- **Decoration:** sparse. A sparkle, a sticker, or one soft wash per hero. Emoji only for Crush types and reaction bubbles - never as functional icons. Use inline SVG line icons (stroke 1.75) for everything else.
 
 ## Project rules (these override generic style advice)
 
-1. **Never print a user image directly.** Every avatar, photo, or video of another user goes through `<x-user-avatar>` / `<x-user-media>`, which take the resolved result of `MediaVisibility::forViewer(...)`. Views must not decide public vs private themselves and must never contain a private original URL.
-2. **Locked private profiles** show the chosen 3D avatar plus a small lock chip (icon + no colour-only meaning). Tapping the avatar, card, name, or Hi opens the **Unlock sheet**; it never navigates.
+1. **Never print a user image directly.** Every avatar, photo, or video of another user goes through `<x-user-avatar>` / `<x-user-media>`, which take the resolved result of `MediaVisibility::forViewer(...)`. Views must not decide visibility themselves and must never contain a media original URL.
+2. **Every profile is public.** Incognito hides a member from Discover only; it does not lock media or the profile page. There is no lock chip and no Unlock sheet.
 3. **Anonymous items** use `<x-anon-avatar>` (app logo mark with the letter **U**) and the stored random name. They are not links, have no hover/profile affordance, and show no follow button. Render authors only via the shared author component so anonymity cannot leak.
-4. **Paid actions state their cost before charging.** Composer shows "3 coins per message" (value from settings, never hardcoded). Unlock sheet shows price and balance. After a charge, show a quiet success toast.
+4. **Paid actions state their cost before charging.** The composer shows the message price from settings. The Crush sheet shows the type price, the recipient share, the balance and the non-refundable decline rule. After a charge, show a quiet success toast.
 5. **Paywall behaviour is fixed:** not subscribed -> Subscribe sheet; subscribed but low balance -> toast "Not enough coins" with a **Top up** action. Never dead-end the user.
 6. **Coins vs money:** coins are integers with the coin icon; naira comes from kobo and renders as `₦2,745`. Never mix the two in one number. Wallet shows **Purchased** and **Earned** separately; only Earned is withdrawable.
 7. **Withdraw** is always visible. When the admin flag is off it renders disabled with a "Coming soon" pill (not hidden, not an error).
@@ -64,11 +66,11 @@ The app is **Barnee** (BAR-nee), Nigerian slang for "my babe". Write it exactly 
 
 ## Voice
 
-Short, warm, benefit-led. Headlines 2-5 words, body one or two sentences. CTA verbs: Continue, Unlock, Top up, Send, Post. Use realistic local content in seeds and mockups: names like Tobi, Amaka, Chidi, Zainab; places like Yaba, Akoka, Ile-Ife, Nsukka; prices in ₦. No lorem ipsum.
+Short, warm, benefit-led. Headlines 2-5 words, body one or two sentences. CTA verbs: Continue, Send Crush, Top up, Send, Post. Use realistic local content in seeds and mockups: names like Tobi, Amaka, Chidi, Zainab; places like Yaba, Akoka, Ile-Ife, Nsukka; prices in ₦. No lorem ipsum.
 
 ## Accessibility (non-negotiable)
 
-- Tap targets at least 44x44px. Where the visual is smaller (the Hi pill is 36px tall), extend the hit area with padding or a pseudo-element.
+- Tap targets at least 44x44px. Where the visual is smaller (the Crush button is 36px tall), extend the hit area with padding or a pseudo-element.
 - Body text contrast at least 4.5:1; never gray text on a saturated gradient.
 - State is never colour alone: liked = filled icon, selected = ring + check, locked = lock icon, unread = dot + count.
 - Modals/sheets trap focus, close on Escape and backdrop tap, and return focus. Toasts use `aria-live="polite"`.
@@ -90,7 +92,7 @@ Short, warm, benefit-led. Headlines 2-5 words, body one or two sentences. CTA ve
 - [ ] Only tokens and existing components used; no raw hex or arbitrary radii.
 - [ ] One primary action per screen, 54px pill, unmistakable.
 - [ ] All corners rounded; cards 24px, tiles 20px, controls pill.
-- [ ] Every user image goes through the visibility components; locked state opens the Unlock sheet.
+- [ ] Every user image goes through the visibility components; profiles and media are public to signed-in members; Incognito only affects Discover.
 - [ ] Anonymous items use the U avatar, are not clickable, and expose no author data.
 - [ ] Paid actions show cost; not-subscribed and not-enough-coins paths both exist.
 - [ ] Loading skeleton, empty state, error state, and offline state are present.

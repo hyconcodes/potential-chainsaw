@@ -26,6 +26,9 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
     'pin_locked_until',
     'school_email',
     'school_verified_at',
+    'terms_accepted_at',
+    'privacy_accepted_at',
+    'consent_version',
     'warned_at',
     'suspended_at',
     'banned_at',
@@ -52,6 +55,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'pin_failed_attempts' => 'integer',
             'pin_locked_until' => 'datetime',
             'school_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'privacy_accepted_at' => 'datetime',
             'warned_at' => 'datetime',
             'suspended_at' => 'datetime',
             'banned_at' => 'datetime',
@@ -227,19 +232,19 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * @return HasMany<ProfileUnlock, $this>
+     * @return HasMany<Crush, $this>
      */
-    public function unlocksMade(): HasMany
+    public function crushesSent(): HasMany
     {
-        return $this->hasMany(ProfileUnlock::class, 'viewer_id');
+        return $this->hasMany(Crush::class, 'sender_id');
     }
 
     /**
-     * @return HasMany<ProfileUnlock, $this>
+     * @return HasMany<Crush, $this>
      */
-    public function unlocksReceived(): HasMany
+    public function crushesReceived(): HasMany
     {
-        return $this->hasMany(ProfileUnlock::class, 'owner_id');
+        return $this->hasMany(Crush::class, 'recipient_id');
     }
 
     /**
@@ -289,12 +294,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasBlocked($other) || $this->isBlockedBy($other);
     }
 
-    public function hasUnlocked(User $owner): bool
+    /**
+     * Whether this member has accepted the current legal terms and privacy
+     * notice. Admins are exempt from the member consent gate.
+     */
+    public function hasAcceptedConsent(): bool
     {
-        if ($this->relationLoaded('unlocksMade')) {
-            return $this->unlocksMade->contains('owner_id', $owner->getKey());
+        if ($this->isAdmin()) {
+            return true;
         }
 
-        return $this->unlocksMade()->where('owner_id', $owner->getKey())->exists();
+        return $this->terms_accepted_at !== null
+            && $this->privacy_accepted_at !== null
+            && $this->consent_version === config('legal.version');
     }
 }

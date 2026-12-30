@@ -11,6 +11,6 @@
             </svg>
         </span>
 
-        <p class="mt-1 text-[12px] font-medium text-muted">Unlock to view</p>
+        <p class="mt-1 text-[12px] font-medium text-muted">Unavailable</p>
     </div>
 @endif

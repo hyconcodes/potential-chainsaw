@@ -20,12 +20,13 @@ For ANY user-facing screen or component, use the `campus-dating-ui` skill (sourc
 ## Golden rules (never break these)
 1. **Money only moves through `WalletService`.** Coins are integers. Every movement writes an immutable ledger entry, inside a DB transaction with `lockForUpdate()` on the wallet row, with a unique idempotency key. Never edit balances anywhere else.
 2. **Nothing priced is hardcoded.** Prices, fees, limits, plan list, and feature flags come from admin-editable settings/plans tables (see spec section 10). Seed sane placeholders only.
-3. **Media visibility is decided in one place.** Every image/video/avatar shown to a viewer goes through `MediaVisibility` (resolves real photo vs avatar per viewer). Private originals live on a non-public disk and are served via authorised/signed routes. Never put a private original URL in HTML, Livewire payloads, or JSON.
+3. **Media visibility is decided in one place.** Every image/video/avatar shown to a viewer goes through `MediaVisibility` (resolves a real photo vs a fallback avatar and enforces blocks). Incognito hides a member from Discover only; it never locks their media. Media originals live on a non-public disk and are served via authorised/signed routes. Never put a media original URL in HTML, Livewire payloads, or JSON.
 4. **Anonymous content never reveals its author.** Always render authors through `AuthorPresenter`. Anonymous items must not leak through counts, notifications, likes lists, search, or Livewire state.
 5. **Credit coins only from a verified Bachs webhook or server-side verification**, never from a browser redirect. Webhooks verify signatures and are idempotent.
-6. Authorisation via Policies on every action. Rate-limit OTP, PIN, login, Hi, and messages.
+6. Authorisation via Policies on every action. Rate-limit OTP, PIN, login, Crush, and messages.
 7. PINs and OTPs are stored hashed. PIN: 4 digits, lockout after repeated failures.
-8. Feature tests are required for: wallet ledger, plan purchase webhook, unlock, message charge, transfer, withdrawal, media visibility, anonymous author hiding.
+8. Feature tests are required for: wallet ledger, plan purchase webhook, Crush send/accept/decline, message charge, transfer, withdrawal, media visibility, incognito discovery, consent, anonymous author hiding.
+9. **Crushes are charged when sent.** The platform is credited in full, the recipient's share is paid on accept, and a decline is non-refundable. State this before charging.
 
 ## How to work
 - Build **one phase at a time** in the order given in spec section 15. Finish, run tests, then stop and summarise before the next phase.

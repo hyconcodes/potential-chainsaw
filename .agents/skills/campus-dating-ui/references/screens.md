@@ -1,3 +1,5 @@
+> Product update: there are no private profiles, locked media or Unlock sheets. Every profile is public to signed-in members; Incognito hides a member from Discover only. Use the Crush flow in `PRODUCT_SPEC.md`; where this reference mentions unlock/private/lock, treat it as historical.
+
 # Screen patterns
 
 Design frame: 390x844. Vertical budgets are targets, not pixels to hard-code. Components named here are in `components.md`.

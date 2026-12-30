@@ -35,7 +35,7 @@ class DiscoveryService
             ->whereNull('users.suspended_at')
             ->whereNull('users.banned_at')
             ->whereNotNull('profiles.onboarded_at')
-            ->whereNotNull('profiles.visibility')
+            ->where('profiles.is_incognito', false)
             ->whereNotExists(function ($query) use ($viewer): void {
                 $query->select(DB::raw(1))
                     ->from('blocks')

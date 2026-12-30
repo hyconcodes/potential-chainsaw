@@ -10,7 +10,8 @@
         ['route' => 'admin.school-verifications', 'label' => 'Verifications', 'icon' => 'shield'],
         ['route' => 'admin.withdrawals', 'label' => 'Withdrawals', 'icon' => 'bank'],
         ['route' => 'admin.ledger', 'label' => 'Ledger', 'icon' => 'book'],
-        ['route' => 'admin.unlocks', 'label' => 'Unlocks', 'icon' => 'unlock'],
+        ['route' => 'admin.crushes', 'label' => 'Crushes', 'icon' => 'heart'],
+        ['route' => 'admin.crush-types', 'label' => 'Crush types', 'icon' => 'sparkles'],
         ['route' => 'admin.audit-log', 'label' => 'Audit log', 'icon' => 'list'],
     ];
 @endphp
@@ -78,6 +79,13 @@
                             @case('unlock')
                                 <rect x="5" y="10" width="14" height="10" rx="2" />
                                 <path d="M8 10V7a4 4 0 0 1 7.5-2" />
+                                @break
+                            @case('heart')
+                                <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20Z" />
+                                @break
+                            @case('sparkles')
+                                <path d="M12 3.5 13.6 8l4.4 1.6-4.4 1.6L12 15.5l-1.6-4.3L6 9.6 10.4 8 12 3.5Z" />
+                                <path d="M18.5 14.5v4M16.5 16.5h4" />
                                 @break
                             @case('flag')
                                 <path d="M5 21V4M5 4h11l-1.5 4L16 12H5" />

@@ -61,7 +61,7 @@
         <div>
             <h2 class="text-[18px] font-semibold text-ink">Notifications</h2>
             <p class="mt-1 text-[13px] leading-relaxed text-muted">
-                Discreet alerts for messages, unlocks, likes and payments. Turn them on for this browser.
+                Discreet alerts for messages, Crushes, likes and payments. Turn them on for this browser.
             </p>
         </div>
 

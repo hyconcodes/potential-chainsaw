@@ -44,6 +44,8 @@ new #[Title('Settings')] class extends Component
 
     public string $bankError = '';
 
+    public bool $incognito = false;
+
     /**
      * @var array<int, array{name: string, code: string}>
      */
@@ -54,10 +56,31 @@ new #[Title('Settings')] class extends Component
         $user = auth()->user();
 
         $this->schoolEmail = $user->school_email ?? '';
+        $this->incognito = (bool) $user->profile?->is_incognito;
 
         if ($user->bankAccount()->doesntExist()) {
             $this->loadBanks();
         }
+    }
+
+    public function updatedIncognito(bool $value): void
+    {
+        $profile = auth()->user()->profile;
+
+        if ($profile === null) {
+            return;
+        }
+
+        $profile->update(['is_incognito' => $value]);
+
+        unset($this->user);
+
+        $this->dispatch(
+            'toast',
+            message: $value
+                ? 'Incognito on. You are hidden from Discover.'
+                : 'Incognito off. You are back in Discover.',
+        );
     }
 
     #[Computed]
@@ -344,6 +367,35 @@ new #[Title('Settings')] class extends Component
             </dl>
 
             <p class="mt-3 text-[12px] leading-relaxed text-muted">Your username is permanent. Ask an admin if it must change.</p>
+        </section>
+
+        <section class="card p-5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-[18px] font-semibold text-ink">Privacy</h2>
+                    <p class="mt-1 text-[13px] leading-relaxed text-muted">
+                        Your profile is public to signed-in members. Incognito hides you from the Discover grid only; people can still see you in the feed, comments and chats.
+                    </p>
+                </div>
+
+                <span @class(['chip shrink-0', 'chip-on' => $this->incognito])>{{ $this->incognito ? 'Incognito' : 'Visible' }}</span>
+            </div>
+
+            <div class="mt-4 flex items-center justify-between gap-4 rounded-tile bg-surface p-4">
+                <div class="min-w-0">
+                    <p class="text-[15px] font-semibold text-ink">Incognito mode</p>
+                    <p class="mt-0.5 text-[13px] leading-relaxed text-muted">
+                        {{ $this->incognito ? 'You are hidden from Discover.' : 'You appear in Discover.' }}
+                    </p>
+                </div>
+
+                <x-ui.toggle
+                    id="incognito-toggle"
+                    wire:model.live="incognito"
+                    aria-label="Incognito mode"
+                    class="shrink-0"
+                />
+            </div>
         </section>
 
         <section class="card p-5">

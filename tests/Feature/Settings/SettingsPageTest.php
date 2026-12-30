@@ -186,3 +186,23 @@ it('removes a saved bank account', function () {
 
     expect($user->fresh()->bankAccount)->toBeNull();
 });
+
+it('turns incognito on and off from settings', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')
+        ->assertSet('incognito', false)
+        ->set('incognito', true)
+        ->assertDispatched('toast', message: 'Incognito on. You are hidden from Discover.');
+
+    expect($user->fresh()->profile->isIncognito())->toBeTrue();
+
+    Livewire::test('pages::settings')
+        ->assertSet('incognito', true)
+        ->set('incognito', false)
+        ->assertDispatched('toast', message: 'Incognito off. You are back in Discover.');
+
+    expect($user->fresh()->profile->isIncognito())->toBeFalse();
+});

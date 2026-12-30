@@ -31,8 +31,8 @@ return [
         ],
 
         'coins' => [
-            'label' => 'Coins and unlocks',
-            'description' => 'What members pay for messages and unlocks, and the platform share.',
+            'label' => 'Coins and messages',
+            'description' => 'What members pay for chat messages. Crush prices live on the Crush types page.',
         ],
 
         'transfers' => [
@@ -60,9 +60,14 @@ return [
             'description' => 'Post and comment limits and how many posts load per feed page.',
         ],
 
+        'crushes' => [
+            'label' => 'Crushes',
+            'description' => 'How often members can send Crushes and how long a declined pair must wait.',
+        ],
+
         'security' => [
             'label' => 'Security',
-            'description' => 'How often members can start chats or send messages.',
+            'description' => 'How often members can send chat messages and change security details.',
         ],
 
     ],
@@ -96,26 +101,6 @@ return [
             'default' => 3,
             'rules' => ['required', 'integer', 'min:0', 'max:100000'],
             'help' => 'Coins charged to the sender for each chat message.',
-        ],
-
-        'unlock_price_coins' => [
-            'group' => 'coins',
-            'label' => 'Unlock price',
-            'type' => 'int',
-            'default' => 50,
-            'rules' => ['required', 'integer', 'min:0', 'max:100000'],
-            'help' => 'Coins a viewer pays to reveal a private profile. Placeholder value.',
-            'placeholder' => true,
-        ],
-
-        'unlock_admin_fee_percent' => [
-            'group' => 'coins',
-            'label' => 'Unlock platform fee',
-            'type' => 'int',
-            'default' => 20,
-            'rules' => ['required', 'integer', 'min:0', 'max:100'],
-            'help' => 'Percentage of each unlock that goes to the platform wallet. Placeholder value.',
-            'placeholder' => true,
         ],
 
         'transfer_fee_percent' => [
@@ -285,13 +270,23 @@ return [
             'help' => 'Posts loaded per batch in the feed and profile post lists.',
         ],
 
-        'hi_per_hour' => [
-            'group' => 'security',
-            'label' => 'Hi limit per hour',
+        'crush_per_hour' => [
+            'group' => 'crushes',
+            'label' => 'Crushes per hour',
             'type' => 'int',
             'default' => 30,
             'rules' => ['required', 'integer', 'min:1', 'max:1000'],
-            'help' => 'Free Hi messages one member can start per hour. Assumed default.',
+            'help' => 'Crushes one member can send per hour. Placeholder value.',
+            'placeholder' => true,
+        ],
+
+        'crush_cooldown_days' => [
+            'group' => 'crushes',
+            'label' => 'Decline cooldown',
+            'type' => 'int',
+            'default' => 30,
+            'rules' => ['required', 'integer', 'min:0', 'max:365'],
+            'help' => 'Days before a sender can send another Crush to the same person after a decline. Zero allows an immediate retry.',
             'placeholder' => true,
         ],
 

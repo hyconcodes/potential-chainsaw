@@ -130,7 +130,7 @@ new #[Title('Get coins')] class extends Component
     <main class="space-y-5 px-4 pt-4">
         <div>
             <h2 class="text-[20px] font-bold tracking-tight text-ink">Coin plans</h2>
-            <p class="mt-1 text-[14px] leading-relaxed text-muted">Buy once, then spend coins on unlocks and messages.</p>
+            <p class="mt-1 text-[14px] leading-relaxed text-muted">Buy once, then spend coins on Crushes and messages.</p>
         </div>
 
         @if ($plans->isEmpty())

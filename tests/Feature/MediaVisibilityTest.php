@@ -3,10 +3,10 @@
 use App\Models\Block;
 use App\Models\Media;
 use App\Models\Profile;
-use App\Models\ProfileUnlock;
 use App\Models\User;
 use App\Support\MediaVisibility;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 it('lets anyone see a public onboarded profile', function () {
     $owner = User::factory()->onboarded()->create();
@@ -20,42 +20,22 @@ it('lets anyone see a public onboarded profile', function () {
         ->and($view->media->pluck('id')->all())->toBe([$photo->id]);
 });
 
-it('shows only the avatar to a locked viewer of a private profile', function () {
-    $owner = User::factory()->privateProfile()->create();
+it('shows an incognito profile and its media to signed-in members', function () {
+    $owner = User::factory()->incognitoProfile()->create();
     $viewer = User::factory()->onboarded()->create();
 
     $photo = Media::factory()->for($owner)->profilePicture()->create();
-
-    $view = app(MediaVisibility::class)->forViewer($viewer, $owner->fresh());
-
-    expect($view->canView)->toBeFalse()
-        ->and($view->locked)->toBeTrue()
-        ->and($view->media)->toBeEmpty()
-        ->and($view->avatar->locked)->toBeTrue()
-        ->and($view->avatar->url)->toBe($owner->fresh()->profile->avatar->url())
-        ->and($view->avatar->url)->not->toBe($photo->url());
-});
-
-it('opens a private profile for a viewer who unlocked it', function () {
-    $owner = User::factory()->privateProfile()->create();
-    $viewer = User::factory()->onboarded()->create();
-
-    $photo = Media::factory()->for($owner)->profilePicture()->create();
-
-    ProfileUnlock::factory()->create([
-        'viewer_id' => $viewer->id,
-        'owner_id' => $owner->id,
-    ]);
 
     $view = app(MediaVisibility::class)->forViewer($viewer, $owner->fresh());
 
     expect($view->canView)->toBeTrue()
         ->and($view->locked)->toBeFalse()
-        ->and($view->media->pluck('id')->all())->toBe([$photo->id]);
+        ->and($view->media->pluck('id')->all())->toBe([$photo->id])
+        ->and($view->avatar->url)->toBe($photo->url());
 });
 
-it('always lets a member see their own private profile', function () {
-    $owner = User::factory()->privateProfile()->create();
+it('always lets a member see their own profile', function () {
+    $owner = User::factory()->incognitoProfile()->create();
     $photo = Media::factory()->for($owner)->profilePicture()->create();
 
     $view = app(MediaVisibility::class)->forViewer($owner->fresh(), $owner->fresh());
@@ -64,7 +44,7 @@ it('always lets a member see their own private profile', function () {
         ->and($view->media->pluck('id')->all())->toBe([$photo->id]);
 });
 
-it('hides an onboarded public profile once either side blocks', function () {
+it('hides an onboarded profile once either side blocks', function () {
     $viewer = User::factory()->onboarded()->create();
     $owner = User::factory()->onboarded()->create();
 
@@ -95,47 +75,14 @@ it('hides a profile that has not finished onboarding', function () {
     expect(app(MediaVisibility::class)->canView(null, $owner->fresh()))->toBeFalse();
 });
 
-it('serves an approved photo to a public profile viewer', function () {
+it('serves an approved photo to a profile viewer', function () {
     Storage::fake('local');
 
-    $owner = User::factory()->onboarded()->create();
+    $owner = User::factory()->incognitoProfile()->create();
     $viewer = User::factory()->onboarded()->create();
     $media = Media::factory()->for($owner)->create();
 
     Storage::disk('local')->put($media->path, 'image-bytes');
-
-    $this->actingAs($viewer)
-        ->get(route('media.show', $media))
-        ->assertOk();
-});
-
-it('refuses a locked viewer the private original', function () {
-    Storage::fake('local');
-
-    $owner = User::factory()->privateProfile()->create();
-    $viewer = User::factory()->onboarded()->create();
-    $media = Media::factory()->for($owner)->create();
-
-    Storage::disk('local')->put($media->path, 'image-bytes');
-
-    $this->actingAs($viewer)
-        ->get(route('media.show', $media))
-        ->assertForbidden();
-});
-
-it('serves the original to a viewer who unlocked the profile', function () {
-    Storage::fake('local');
-
-    $owner = User::factory()->privateProfile()->create();
-    $viewer = User::factory()->onboarded()->create();
-    $media = Media::factory()->for($owner)->create();
-
-    Storage::disk('local')->put($media->path, 'image-bytes');
-
-    ProfileUnlock::factory()->create([
-        'viewer_id' => $viewer->id,
-        'owner_id' => $owner->id,
-    ]);
 
     $this->actingAs($viewer)
         ->get(route('media.show', $media))
@@ -184,17 +131,22 @@ it('requires authentication to fetch member media', function () {
         ->assertRedirect(route('login'));
 });
 
-it('does not render private original URLs on a locked profile page', function () {
-    $owner = User::factory()->privateProfile()->create();
-    $viewer = User::factory()->onboarded()->create();
+it('shows an incognito profile page with its bio and media', function () {
+    $owner = User::factory()->incognitoProfile()->create(['username' => 'amaka']);
+    $owner->profile->update(['bio' => 'Law student who loves jollof.']);
     $photo = Media::factory()->for($owner)->create();
+
+    $viewer = User::factory()->onboarded()->create();
 
     $this->actingAs($viewer)
         ->get(route('profiles.show', $owner->username))
         ->assertOk()
-        ->assertSee('Unlock this profile')
-        ->assertDontSee($photo->url())
-        ->assertDontSee($owner->fresh()->profile->bio);
+        ->assertSee('Law student who loves jollof.')
+        ->assertDontSee('Unlock this profile');
+
+    Livewire::test('pages::profiles.show', ['username' => $owner->username])
+        ->call('showTab', 'photos')
+        ->assertSee($photo->url());
 });
 
 it('keeps pending media off the profile page even for the owner', function () {

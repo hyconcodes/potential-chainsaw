@@ -1,4 +1,4 @@
-@props(['user', 'distanceLabel' => null, 'hasConversation' => false])
+@props(['user', 'distanceLabel' => null, 'conversationId' => null, 'hasPendingCrush' => false])
 
 @php($profile = $user->profile)
 
@@ -22,17 +22,30 @@
         <p class="truncate font-medium">{{ $profile?->work ?: ($profile?->school?->name ?? 'Student') }}</p>
     </div>
 
-    <button
-        type="button"
-        wire:click="sayHi({{ $user->getKey() }})"
-        wire:loading.attr="disabled"
-        wire:target="sayHi"
-        class="relative mt-1.5 flex h-9 w-full items-center justify-center gap-1 rounded-pill bg-accent text-[13px] font-semibold text-accent-ink transition active:scale-[.97] disabled:opacity-60"
-    >
-        @if ($hasConversation)
+    @if ($conversationId)
+        <a
+            href="{{ route('chats.show', $conversationId) }}"
+            wire:navigate
+            class="relative mt-1.5 flex h-9 w-full items-center justify-center gap-1 rounded-pill bg-accent text-[13px] font-semibold text-accent-ink transition active:scale-[.97]"
+        >
             Chat
-        @else
-            <span aria-hidden="true">&#128075;</span> Hi
-        @endif
-    </button>
+        </a>
+    @elseif ($hasPendingCrush)
+        <span class="relative mt-1.5 flex h-9 w-full items-center justify-center gap-1 rounded-pill bg-chip text-[13px] font-semibold text-muted">
+            Crush pending
+        </span>
+    @else
+        <button
+            type="button"
+            wire:click="openCrush({{ $user->getKey() }})"
+            wire:loading.attr="disabled"
+            wire:target="openCrush"
+            class="relative mt-1.5 flex h-9 w-full items-center justify-center gap-1 rounded-pill bg-accent text-[13px] font-semibold text-accent-ink transition active:scale-[.97] disabled:opacity-60"
+        >
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 20s-7-4.5-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.5 12 20 12 20Z" />
+            </svg>
+            Crush
+        </button>
+    @endif
 </article>

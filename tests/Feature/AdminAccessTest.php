@@ -13,6 +13,9 @@ it('sends guests to the login screen', function (string $path) {
     '/admin/schools',
     '/admin/school-verifications',
     '/admin/withdrawals',
+    '/admin/ledger',
+    '/admin/crushes',
+    '/admin/crush-types',
     '/admin/audit-log',
 ]);
 
@@ -28,6 +31,9 @@ it('forbids members from the admin area', function (string $path) {
     '/admin/schools',
     '/admin/school-verifications',
     '/admin/withdrawals',
+    '/admin/ledger',
+    '/admin/crushes',
+    '/admin/crush-types',
     '/admin/audit-log',
 ]);
 

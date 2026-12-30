@@ -4,12 +4,11 @@ use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Models\Block;
 use App\Models\Media;
-use App\Models\ProfileUnlock;
 use App\Models\Report;
 use App\Models\User;
 use Livewire\Livewire;
 
-it('shows the About tab and bio on an unlocked profile', function () {
+it('shows the About tab and bio on a profile', function () {
     $owner = User::factory()->onboarded()->create([
         'username' => 'amaka',
     ]);
@@ -31,7 +30,7 @@ it('shows the About tab and bio on an unlocked profile', function () {
         ->assertSee('Photos');
 });
 
-it('shows photos on the Photos tab when the viewer can see them', function () {
+it('shows photos on the Photos tab', function () {
     $owner = User::factory()->onboarded()->create(['username' => 'amaka']);
     $photo = Media::factory()->for($owner)->create();
 
@@ -47,29 +46,11 @@ it('shows photos on the Photos tab when the viewer can see them', function () {
         ->assertSee($photo->url());
 });
 
-it('hides the photo grid from a locked viewer', function () {
-    $owner = User::factory()->privateProfile()->create(['username' => 'amaka']);
+it('shows an incognito profile to a signed-in viewer', function () {
+    $owner = User::factory()->incognitoProfile()->create(['username' => 'amaka']);
     $photo = Media::factory()->for($owner)->create();
 
     $viewer = User::factory()->onboarded()->create();
-
-    $this->actingAs($viewer)
-        ->get(route('profiles.show', 'amaka'))
-        ->assertOk()
-        ->assertSee('Unlock this profile')
-        ->assertDontSee($photo->url());
-});
-
-it('shows unlocked private content to a paying viewer', function () {
-    $owner = User::factory()->privateProfile()->create(['username' => 'amaka']);
-    $photo = Media::factory()->for($owner)->create();
-
-    $viewer = User::factory()->onboarded()->create();
-
-    ProfileUnlock::factory()->create([
-        'viewer_id' => $viewer->id,
-        'owner_id' => $owner->id,
-    ]);
 
     $this->actingAs($viewer)
         ->get(route('profiles.show', 'amaka'))
@@ -81,13 +62,13 @@ it('shows unlocked private content to a paying viewer', function () {
         ->assertSee($photo->url());
 });
 
-it('lets a member view their own profile', function () {
-    $user = User::factory()->privateProfile()->create(['username' => 'amaka']);
+it('lets a member view their own incognito profile', function () {
+    $user = User::factory()->incognitoProfile()->create(['username' => 'amaka']);
 
     $this->actingAs($user)
         ->get(route('profiles.show', 'amaka'))
         ->assertOk()
-        ->assertSee('Private')
+        ->assertSee('Incognito')
         ->assertSee('Account settings');
 });
 
@@ -186,23 +167,4 @@ it('blocks a member and removes both profiles from view', function () {
     $this->actingAs($owner)
         ->get(route('profiles.show', $viewer->username))
         ->assertNotFound();
-});
-
-it('asks an unsubscribed viewer to buy coins before unlocking a private profile', function () {
-    $owner = User::factory()->privateProfile()->create(['username' => 'amaka']);
-    $viewer = User::factory()->onboarded()->create();
-
-    $this->actingAs($viewer);
-
-    Livewire::test('pages::profiles.show', ['username' => 'amaka'])
-        ->assertSee('Unlock this profile')
-        ->call('requestUnlock')
-        ->assertDispatched(
-            'toast',
-            message: 'Buy a coin plan before unlocking profiles.',
-            actionLabel: 'See plans',
-            actionUrl: route('plans'),
-        );
-
-    expect(ProfileUnlock::query()->count())->toBe(0);
 });

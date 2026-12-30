@@ -8,6 +8,8 @@ use App\Http\Controllers\PwaManifestController;
 use Illuminate\Support\Facades\Route;
 
 Route::livewire('/', 'pages::welcome')->name('welcome');
+Route::livewire('/terms', 'pages::legal.terms')->name('legal.terms');
+Route::livewire('/privacy', 'pages::legal.privacy')->name('legal.privacy');
 
 Route::get('/manifest.webmanifest', PwaManifestController::class)->name('pwa.manifest');
 
@@ -25,7 +27,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', LogoutController::class)->name('logout');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'consent'])->group(function () {
+    Route::livewire('/consent', 'pages::consent')->name('consent.show');
     Route::livewire('/onboarding', 'pages::onboarding')->name('onboarding');
     Route::livewire('/u/{username}', 'pages::profiles.show')->name('profiles.show');
 
@@ -35,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/feed', 'pages::feed')->name('feed.index');
     Route::livewire('/feed/compose', 'pages::posts.compose')->name('posts.compose');
     Route::livewire('/posts/{post}', 'pages::posts.show')->name('posts.show');
+    Route::livewire('/crushes', 'pages::crushes')->name('crushes.index');
     Route::livewire('/chats', 'pages::chats')->name('chats.index');
     Route::livewire('/chats/{conversation}', 'pages::chats.show')->name('chats.show');
     Route::livewire('/notifications', 'pages::notifications')->name('notifications.index');
@@ -66,7 +70,8 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/school-verifications', 'pages::admin.school-verifications')->name('school-verifications');
     Route::livewire('/withdrawals', 'pages::admin.withdrawals')->name('withdrawals');
     Route::livewire('/ledger', 'pages::admin.ledger')->name('ledger');
-    Route::livewire('/unlocks', 'pages::admin.unlocks')->name('unlocks');
+    Route::livewire('/crushes', 'pages::admin.crushes')->name('crushes');
+    Route::livewire('/crush-types', 'pages::admin.crush-types')->name('crush-types');
     Route::livewire('/reports', 'pages::admin.reports')->name('reports');
     Route::livewire('/users', 'pages::admin.users')->name('users');
     Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');

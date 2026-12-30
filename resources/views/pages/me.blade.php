@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Crush;
 use App\Models\Media;
 use App\Services\MediaService;
 use App\Support\MediaVisibility;
@@ -29,6 +30,12 @@ new #[Title('Me')] class extends Component
     public function unreadNotifications(): int
     {
         return $this->user->unreadNotifications()->count();
+    }
+
+    #[Computed]
+    public function pendingCrushCount(): int
+    {
+        return Crush::query()->pending()->receivedBy($this->user)->count();
     }
 
     /**
@@ -83,7 +90,7 @@ new #[Title('Me')] class extends Component
             <span class="chip">{{ $this->user->role->label() }}</span>
 
             @if ($this->profile)
-                <span class="chip">{{ $this->profile->visibility?->label() ?? 'Profile hidden' }}</span>
+                <span class="chip">{{ $this->profile->isIncognito() ? 'Incognito' : 'Visible' }}</span>
 
                 @if ($this->profile->school)
                     <span class="chip">{{ $this->profile->school->name }}</span>
@@ -105,12 +112,10 @@ new #[Title('Me')] class extends Component
                 <div class="min-w-0 flex-1">
                     <h2 class="text-[18px] font-semibold text-ink">Your profile</h2>
                     <p class="mt-1 text-[14px] text-muted">
-                        @if ($this->profile->isPrivate())
-                            Private. People see your avatar until they unlock you.
-                        @elseif ($this->profile->isPublic())
-                            Public. Your photos are visible to everyone.
+                        @if ($this->profile->isIncognito())
+                            Incognito. Hidden from Discover, still visible on your profile and in the feed.
                         @else
-                            Your visibility is not set. Finish onboarding to choose.
+                            Visible. Your profile can appear in Discover.
                         @endif
                     </p>
                 </div>
@@ -168,6 +173,31 @@ new #[Title('Me')] class extends Component
                     {{ $this->unreadNotifications > 0 ? $this->unreadNotifications.' unread' : 'You are all caught up' }}
                 </p>
             </div>
+
+            <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+            </svg>
+        </a>
+
+        <a href="{{ route('crushes.index') }}" class="card flex items-center gap-4 p-5" wire:navigate>
+            <div class="grid size-12 shrink-0 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">
+                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20Z" />
+                </svg>
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 class="text-[18px] font-semibold text-ink">Crushes</h2>
+                <p class="mt-1 text-[14px] text-muted">
+                    {{ $this->pendingCrushCount > 0 ? $this->pendingCrushCount.' waiting for your answer' : 'Accept, decline and see who sent you one' }}
+                </p>
+            </div>
+
+            @if ($this->pendingCrushCount > 0)
+                <span class="grid h-6 min-w-6 shrink-0 place-items-center rounded-pill bg-danger px-2 text-[11px] font-bold text-white">
+                    {{ $this->pendingCrushCount }}
+                </span>
+            @endif
 
             <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="m9 6 6 6-6 6" />

@@ -276,6 +276,10 @@ new #[Title('Wallet')] class extends Component
             WalletEntryType::UnlockCharge => 'Profile unlock',
             WalletEntryType::UnlockEarning => 'Profile unlocked',
             WalletEntryType::MessageCharge => 'Message',
+            WalletEntryType::CrushCharge => 'Crush sent',
+            WalletEntryType::CrushFee => 'Crush platform fee',
+            WalletEntryType::CrushPayout => 'Crush payout',
+            WalletEntryType::CrushEarning => 'Crush received',
             WalletEntryType::PlatformFee => 'Platform fee',
             WalletEntryType::TransferOut => 'Transfer out',
             WalletEntryType::TransferIn => 'Transfer in',
@@ -354,7 +358,7 @@ new #[Title('Wallet')] class extends Component
                     </div>
 
                     <h3 class="mt-4 text-[18px] font-bold tracking-tight text-ink">No coin movements yet</h3>
-                    <p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">Top up, unlock a profile or send a message and it will show up here.</p>
+                    <p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">Top up, send a Crush or message someone and it will show up here.</p>
 
                     <a href="{{ route('plans') }}" class="btn mt-5" wire:navigate>Get coins</a>
                 </div>
@@ -532,7 +536,7 @@ new #[Title('Wallet')] class extends Component
             <div class="mt-4 rounded-card bg-brand-soft/60 p-5">
                 <p class="text-[15px] font-semibold text-brand-soft-ink">{{ $this->withdrawReason }}</p>
                 <p class="mt-2 text-[14px] leading-relaxed text-brand-soft-ink/80">
-                    You earn coins when people unlock your profile. When withdrawals open, you will be able to send your earned coins to your bank.
+                    You earn coins when someone sends you a Crush and you accept it. When withdrawals open, you will be able to send your earned coins to your bank.
                 </p>
             </div>
 

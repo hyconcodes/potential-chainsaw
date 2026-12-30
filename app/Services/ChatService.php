@@ -6,7 +6,6 @@ use App\Enums\MessageType;
 use App\Enums\WalletEntryType;
 use App\Events\MessageSent;
 use App\Exceptions\MessagingBlockedException;
-use App\Exceptions\ProfileLockedException;
 use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Block;
 use App\Models\Conversation;
@@ -54,52 +53,6 @@ class ChatService
         } catch (UniqueConstraintViolationException) {
             return Conversation::query()->where('pair_key', $key)->firstOrFail();
         }
-    }
-
-    /**
-     * A free Hi. It never charges, but a private recipient must already be unlocked.
-     */
-    public function sayHi(User $sender, User $recipient): Conversation
-    {
-        $this->assertPairCanChat($sender, $recipient);
-        $this->assertHiAllowed($sender);
-
-        if ($recipient->profile?->isPrivate() && ! $sender->hasUnlocked($recipient)) {
-            throw new ProfileLockedException;
-        }
-
-        $message = null;
-
-        $conversation = DB::transaction(function () use ($sender, $recipient, &$message): Conversation {
-            $conversation = $this->open($sender, $recipient);
-
-            $locked = Conversation::query()
-                ->whereKey($conversation->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if (! $locked->messages()->exists()) {
-                $message = $locked->messages()->create([
-                    'sender_id' => $sender->getKey(),
-                    'type' => MessageType::Hi,
-                    'body' => 'Hi',
-                ]);
-
-                $locked->forceFill(['last_message_at' => now()])->save();
-            }
-
-            return $locked;
-        });
-
-        if ($message instanceof Message) {
-            RateLimiter::hit($this->hiKey($sender), 3600);
-
-            MessageSent::dispatch($conversation, $message);
-
-            $this->notifications->send($recipient, new NewMessageNotification($conversation));
-        }
-
-        return $conversation;
     }
 
     /**
@@ -251,26 +204,9 @@ class ChatService
         }
     }
 
-    private function hiKey(User $sender): string
-    {
-        return 'chat-hi:'.$sender->getKey();
-    }
-
     private function messageKey(User $sender): string
     {
         return 'chat-message:'.$sender->getKey();
-    }
-
-    private function assertHiAllowed(User $sender): void
-    {
-        $key = $this->hiKey($sender);
-        $limit = max(1, (int) $this->settings->get('hi_per_hour'));
-
-        if (RateLimiter::tooManyAttempts($key, $limit)) {
-            throw new InvalidArgumentException(
-                'You are saying Hi too often. Try again in '.RateLimiter::availableIn($key).' seconds.',
-            );
-        }
     }
 
     private function assertMessagesAllowed(User $sender): void

@@ -5,12 +5,10 @@ use App\Enums\WalletEntryType;
 use App\Events\MessageSent;
 use App\Exceptions\InsufficientCoinsException;
 use App\Exceptions\MessagingBlockedException;
-use App\Exceptions\ProfileLockedException;
 use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Block;
 use App\Models\Conversation;
 use App\Models\Message;
-use App\Models\ProfileUnlock;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletEntry;
@@ -33,71 +31,30 @@ function chatSubscriber(int $coins = 30): User
     return $member->fresh(['profile']);
 }
 
-it('says hi for free without touching the wallet', function () {
-    Event::fake([MessageSent::class]);
+function chatConversation(User $sender, User $recipient): Conversation
+{
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
-    $sender = chatMember();
-    $recipient = chatMember();
-    $wallet = Wallet::factory()->for($sender)->withBalances(10)->create();
+    Message::factory()->for($conversation)->from($sender)->create([
+        'body' => 'Hello',
+        'read_at' => null,
+    ]);
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation->forceFill(['last_message_at' => now()])->save();
 
-    expect($conversation->involves($sender))->toBeTrue()
-        ->and($conversation->involves($recipient))->toBeTrue()
-        ->and($conversation->messages()->count())->toBe(1)
-        ->and($conversation->messages()->first()->type)->toBe(MessageType::Hi)
-        ->and($conversation->last_message_at)->not->toBeNull();
+    return $conversation;
+}
 
-    expect($wallet->fresh()->total())->toBe(10)
-        ->and(WalletEntry::query()->count())->toBe(0);
-
-    Event::assertDispatched(MessageSent::class);
-});
-
-it('uses the same conversation when hi is sent again', function () {
-    Event::fake([MessageSent::class]);
-
+it('opens the same conversation for a pair', function () {
     $sender = chatMember();
     $recipient = chatMember();
 
-    $first = app(ChatService::class)->sayHi($sender, $recipient);
-    $second = app(ChatService::class)->sayHi($recipient, $sender);
+    $first = app(ChatService::class)->open($sender, $recipient);
+    $second = app(ChatService::class)->open($recipient, $sender);
 
     expect($second->is($first))->toBeTrue()
         ->and(Conversation::query()->count())->toBe(1)
-        ->and(Message::query()->count())->toBe(1);
-
-    Event::assertDispatchedTimes(MessageSent::class, 1);
-});
-
-it('refuses a hi to a locked private profile', function () {
-    $sender = chatMember();
-    $recipient = User::factory()->privateProfile()->create();
-
-    expect(fn () => app(ChatService::class)->sayHi($sender, $recipient))
-        ->toThrow(ProfileLockedException::class);
-
-    expect(Conversation::query()->count())->toBe(0)
-        ->and(Message::query()->count())->toBe(0);
-});
-
-it('allows a free hi to a private profile that was unlocked', function () {
-    Event::fake([MessageSent::class]);
-
-    $sender = chatMember();
-    $recipient = User::factory()->privateProfile()->create();
-
-    ProfileUnlock::factory()->create([
-        'viewer_id' => $sender->id,
-        'owner_id' => $recipient->id,
-    ]);
-
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
-
-    expect($conversation->messages()->count())->toBe(1)
-        ->and($conversation->messages()->first()->type)->toBe(MessageType::Hi);
-
-    Event::assertDispatched(MessageSent::class);
+        ->and($first->messages()->count())->toBe(0);
 });
 
 it('charges the sender for a text message and pays the receiver nothing', function () {
@@ -106,7 +63,7 @@ it('charges the sender for a text message and pays the receiver nothing', functi
     $sender = chatSubscriber(10);
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     $message = app(ChatService::class)->sendText($sender, $conversation, '  How are you?  ');
 
@@ -132,7 +89,7 @@ it('rolls back the message when the sender cannot afford it', function () {
     $sender = chatSubscriber(2);
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     expect(fn () => app(ChatService::class)->sendText($sender, $conversation, 'Too expensive'))
         ->toThrow(InsufficientCoinsException::class);
@@ -148,7 +105,7 @@ it('requires a coin plan before sending text', function () {
 
     Wallet::factory()->for($sender)->withBalances(100)->create();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     expect(fn () => app(ChatService::class)->sendText($sender, $conversation, 'Hello'))
         ->toThrow(SubscriptionRequiredException::class);
@@ -157,11 +114,24 @@ it('requires a coin plan before sending text', function () {
         ->and($sender->wallet()->first()->fresh()->total())->toBe(100);
 });
 
+it('refuses a text from a member who is not part of the conversation', function () {
+    $first = chatMember();
+    $second = chatMember();
+    $outsider = chatSubscriber();
+
+    $conversation = app(ChatService::class)->open($first, $second);
+
+    expect(fn () => app(ChatService::class)->sendText($outsider, $conversation, 'Hello'))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(Message::query()->count())->toBe(0);
+});
+
 it('blocks messaging after either member blocks the other', function () {
     $sender = chatSubscriber();
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     Block::factory()->create([
         'blocker_id' => $recipient->id,
@@ -170,16 +140,13 @@ it('blocks messaging after either member blocks the other', function () {
 
     expect(fn () => app(ChatService::class)->sendText($sender, $conversation, 'Hello'))
         ->toThrow(MessagingBlockedException::class);
-
-    expect(fn () => app(ChatService::class)->sayHi($sender, $recipient))
-        ->toThrow(MessagingBlockedException::class);
 });
 
 it('hides a blocked conversation from the chats list and the unread badge', function () {
     $sender = chatMember();
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = chatConversation($sender, $recipient);
 
     expect(app(ChatService::class)->unreadCount($recipient))->toBe(1);
 
@@ -205,7 +172,7 @@ it('counts unread messages and clears them when the thread is read', function ()
     $sender = chatMember();
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = chatConversation($sender, $recipient);
 
     expect(app(ChatService::class)->unreadCount($recipient))->toBe(1)
         ->and(app(ChatService::class)->unreadCount($sender))->toBe(0)
@@ -222,7 +189,7 @@ it('refuses a thread to a member who is not part of it', function () {
     $second = chatMember();
     $outsider = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($first, $second);
+    $conversation = chatConversation($first, $second);
 
     $this->actingAs($outsider)
         ->get(route('chats.show', $conversation))
@@ -240,7 +207,7 @@ it('sends a charged message from the thread screen', function () {
     $sender = chatSubscriber(10);
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     $this->actingAs($sender);
 
@@ -261,7 +228,7 @@ it('opens the subscribe sheet when an unsubscribed member sends text', function 
     $sender = chatMember();
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     $this->actingAs($sender);
 
@@ -278,7 +245,7 @@ it('keeps the typed text and offers a top up when coins run out', function () {
     $sender = chatSubscriber(2);
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = app(ChatService::class)->open($sender, $recipient);
 
     $this->actingAs($sender);
 
@@ -300,7 +267,7 @@ it('marks incoming messages as read when the thread opens', function () {
     $sender = chatMember();
     $recipient = chatMember();
 
-    $conversation = app(ChatService::class)->sayHi($sender, $recipient);
+    $conversation = chatConversation($sender, $recipient);
 
     expect(app(ChatService::class)->unreadCount($recipient))->toBe(1);
 
@@ -309,22 +276,4 @@ it('marks incoming messages as read when the thread opens', function () {
     Livewire::test('pages::chats.show', ['conversation' => $conversation]);
 
     expect(app(ChatService::class)->unreadCount($recipient))->toBe(0);
-});
-
-it('starts a free conversation from the profile page', function () {
-    Event::fake([MessageSent::class]);
-
-    $viewer = chatMember();
-    $owner = chatMember(['username' => 'amaka']);
-
-    $this->actingAs($viewer);
-
-    Livewire::test('pages::profiles.show', ['username' => 'amaka'])
-        ->call('sayHi')
-        ->assertRedirect(route('chats.show', Conversation::query()->firstOrFail()));
-
-    expect(Conversation::query()->count())->toBe(1)
-        ->and(Message::query()->where('type', MessageType::Hi)->count())->toBe(1);
-
-    Event::assertDispatched(MessageSent::class);
 });

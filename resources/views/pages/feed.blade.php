@@ -1,15 +1,10 @@
 <?php
 
-use App\Exceptions\InsufficientCoinsException;
-use App\Exceptions\MessagingBlockedException;
-use App\Exceptions\SubscriptionRequiredException;
 use App\Livewire\Concerns\HandlesReports;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\FeedService;
 use App\Services\PostService;
-use App\Services\SettingsService;
-use App\Services\UnlockService;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -23,8 +18,6 @@ new #[Title('Feed')] class extends Component
 
     public int $batch = 1;
 
-    public ?int $unlockUserId = null;
-
     #[Computed]
     public function viewer(): User
     {
@@ -32,7 +25,6 @@ new #[Title('Feed')] class extends Component
             'profile.avatar',
             'profile.profilePicture',
             'wallet',
-            'unlocksMade',
             'blocksMade',
             'blocksReceived',
         ]);
@@ -70,24 +62,6 @@ new #[Title('Feed')] class extends Component
     public function walletBalance(): int
     {
         return (int) ($this->viewer->wallet?->total() ?? 0);
-    }
-
-    #[Computed]
-    public function unlockUser(): ?User
-    {
-        if ($this->unlockUserId === null) {
-            return null;
-        }
-
-        return User::query()
-            ->with(['profile.avatar', 'profile.profilePicture'])
-            ->find($this->unlockUserId);
-    }
-
-    #[Computed]
-    public function unlockPrice(): int
-    {
-        return max(0, (int) app(SettingsService::class)->get('unlock_price_coins'));
     }
 
     public function showTab(string $tab): void
@@ -128,55 +102,6 @@ new #[Title('Feed')] class extends Component
 
         $this->refreshFeed();
         $this->dispatch('toast', message: 'Post deleted.');
-    }
-
-    public function openUnlock(int $userId): void
-    {
-        $this->unlockUserId = $userId;
-        unset($this->unlockUser);
-
-        $this->dispatch('open-sheet', name: 'unlock');
-    }
-
-    public function unlockProfile(): void
-    {
-        $owner = $this->unlockUser;
-
-        if ($owner === null) {
-            return;
-        }
-
-        try {
-            app(UnlockService::class)->unlock($this->viewer, $owner);
-        } catch (SubscriptionRequiredException) {
-            $this->dispatch(
-                'toast',
-                message: 'Buy a coin plan before unlocking profiles.',
-                actionLabel: 'See plans',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (InsufficientCoinsException $exception) {
-            $this->dispatch(
-                'toast',
-                message: "Not enough coins. You need {$exception->required}.",
-                actionLabel: 'Top up',
-                actionUrl: route('plans'),
-            );
-
-            return;
-        } catch (MessagingBlockedException|\InvalidArgumentException $exception) {
-            $this->dispatch('toast', message: $exception->getMessage());
-
-            return;
-        }
-
-        $this->unlockUserId = null;
-        unset($this->unlockUser, $this->viewer);
-
-        $this->dispatch('close-sheet');
-        $this->dispatch('toast', message: 'Profile unlocked.');
     }
 
     private function refreshFeed(): void
@@ -297,15 +222,6 @@ new #[Title('Feed')] class extends Component
             </svg>
         </a>
     </div>
-
-    @if ($this->unlockUser)
-        <x-unlock-sheet
-            :user="$this->unlockUser"
-            :price="$this->unlockPrice"
-            :balance="$this->walletBalance"
-            :has-subscribed="$this->viewer->hasSubscribed()"
-        />
-    @endif
 
     <x-report-sheet />
 </div>

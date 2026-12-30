@@ -2,8 +2,6 @@
 
 use App\Enums\Gender;
 use App\Enums\MediaType;
-use App\Enums\ProfileVisibility;
-use App\Models\Avatar;
 use App\Models\Media;
 use App\Models\School;
 use App\Services\MediaService;
@@ -20,10 +18,6 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
     use WithFileUploads;
 
     public int $step = 1;
-
-    public string $visibility = '';
-
-    public ?int $avatarId = null;
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
     public array $photoUploads = [];
@@ -92,8 +86,6 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             return;
         }
 
-        $this->visibility = $profile->visibility?->value ?? '';
-        $this->avatarId = $profile->avatar_id;
         $this->bio = (string) ($profile->bio ?? '');
         $this->schoolId = $profile->school_id;
         $this->department = (string) ($profile->department ?? '');
@@ -114,21 +106,6 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
         $this->interests = array_values($details['interests'] ?? []);
         $this->traits = array_values($details['traits'] ?? []);
         $this->languages = array_values($details['languages'] ?? []);
-    }
-
-    /**
-     * @return Collection<int, Avatar>
-     */
-    #[Computed]
-    public function avatars(): Collection
-    {
-        $gender = auth()->user()->profile?->gender ?? Gender::Female;
-
-        return Avatar::query()
-            ->where('is_active', true)
-            ->where('gender', $gender)
-            ->orderBy('id')
-            ->get();
     }
 
     /**
@@ -171,12 +148,10 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
         $this->resetValidation();
 
         match ($this->step) {
-            1 => $this->saveVisibility(),
-            2 => $this->saveAvatar(),
-            3 => $this->saveMediaStep(),
-            4 => $this->saveAbout(),
-            5 => $this->saveDetails(),
-            6 => $this->savePreference(),
+            1 => $this->saveMediaStep(),
+            2 => $this->saveAbout(),
+            3 => $this->saveDetails(),
+            4 => $this->savePreference(),
             default => null,
         };
     }
@@ -189,41 +164,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
         $this->resetValidation();
 
-        $this->step = $this->step === 3 && $this->visibility === ProfileVisibility::Public->value
-            ? 1
-            : $this->step - 1;
-    }
-
-    public function saveVisibility(): void
-    {
-        $this->validate([
-            'visibility' => ['required', Rule::enum(ProfileVisibility::class)],
-        ], [
-            'visibility.required' => 'Choose how people see you.',
-        ]);
-
-        $this->profile()->update(['visibility' => $this->visibility]);
-
-        $this->step = $this->visibility === ProfileVisibility::Private->value ? 2 : 3;
-    }
-
-    public function saveAvatar(): void
-    {
-        $avatar = Avatar::query()
-            ->whereKey($this->avatarId)
-            ->where('is_active', true)
-            ->where('gender', $this->profile()->gender)
-            ->first();
-
-        if ($avatar === null) {
-            $this->addError('avatarId', 'Choose an avatar to continue.');
-
-            return;
-        }
-
-        $this->profile()->update(['avatar_id' => $avatar->getKey()]);
-
-        $this->step = 3;
+        $this->step = max(1, $this->step - 1);
     }
 
     public function uploadMedia(MediaService $media): void
@@ -294,14 +235,13 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
     public function saveMediaStep(): void
     {
-        if ($this->visibility === ProfileVisibility::Public->value
-            && auth()->user()->media()->where('is_profile_picture', true)->doesntExist()) {
+        if (auth()->user()->media()->where('is_profile_picture', true)->doesntExist()) {
             $this->addError('photoUploads', 'Add at least one photo so people can recognise you.');
 
             return;
         }
 
-        $this->step = 4;
+        $this->step = 2;
     }
 
     public function saveAbout(): void
@@ -322,7 +262,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             'level' => $this->level,
         ]);
 
-        $this->step = 5;
+        $this->step = 3;
     }
 
     public function saveDetails(): void
@@ -354,7 +294,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             ],
         ]);
 
-        $this->step = 6;
+        $this->step = 4;
     }
 
     public function savePreference(): void
@@ -367,7 +307,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
         $this->profile()->update(['interested_in' => $this->interestedIn]);
 
-        $this->step = 7;
+        $this->step = 5;
     }
 
     public function finish(): void
@@ -376,13 +316,12 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
         $details = $profile->details ?? [];
 
-        $incomplete = $profile->visibility === null
-            || ($profile->isPrivate() && $profile->avatar_id === null)
-            || $profile->school_id === null
+        $incomplete = $profile->school_id === null
             || $profile->department === null
             || $profile->level === null
             || $profile->interested_in === null
-            || blank($details['relationship_goal'] ?? null);
+            || blank($details['relationship_goal'] ?? null)
+            || auth()->user()->media()->where('is_profile_picture', true)->doesntExist();
 
         if ($incomplete) {
             $this->addError('finish', 'Finish the earlier steps before saving your location.');
@@ -466,8 +405,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 ?>
 
 @php
-    $isPrivate = $visibility === \App\Enums\ProfileVisibility::Private->value;
-    $progress = 7;
+    $progress = 5;
 @endphp
 
 <div class="flex min-h-dvh flex-col">
@@ -497,141 +435,9 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
     <main class="flex-1 px-6 pb-32 pt-8">
         @if ($step === 1)
-            <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">How should people see you?</h1>
-            <p class="mt-2 text-[15px] leading-relaxed text-muted">You can change this later. Unlocks you receive keep working either way.</p>
-
-            <div class="mt-6 space-y-3" role="radiogroup" aria-label="Profile visibility">
-                @foreach ([
-                    \App\Enums\ProfileVisibility::Public->value => [
-                        'title' => 'Public',
-                        'body' => 'Show your real photos. Anyone can say Hi for free.',
-                        'icon' => 'sun',
-                    ],
-                    \App\Enums\ProfileVisibility::Private->value => [
-                        'title' => 'Private',
-                        'body' => 'Show an avatar. People unlock your photos with coins, and you earn from it.',
-                        'icon' => 'lock',
-                    ],
-                ] as $value => $option)
-                    <button
-                        type="button"
-                        wire:click="$set('visibility', '{{ $value }}')"
-                        role="radio"
-                        aria-checked="{{ $visibility === $value ? 'true' : 'false' }}"
-                        @class([
-                            'card flex w-full items-start gap-4 p-5 text-left transition',
-                            'ring-2 ring-accent' => $visibility === $value,
-                        ])
-                    >
-                        <span @class([
-                            'grid size-12 shrink-0 place-items-center rounded-pill',
-                            'bg-brand-soft text-brand-soft-ink' => $value === \App\Enums\ProfileVisibility::Private->value,
-                            'bg-coin-soft text-coin-ink' => $value === \App\Enums\ProfileVisibility::Public->value,
-                        ]) aria-hidden="true">
-                            @if ($option['icon'] === 'lock')
-                                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="5" y="10" width="14" height="10" rx="2.5" />
-                                    <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
-                                </svg>
-                            @else
-                                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="4" />
-                                    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
-                                </svg>
-                            @endif
-                        </span>
-
-                        <span class="min-w-0 flex-1">
-                            <span class="flex items-center justify-between gap-3">
-                                <span class="text-[18px] font-semibold text-ink">{{ $option['title'] }}</span>
-
-                                @if ($visibility === $value)
-                                    <span class="grid size-6 place-items-center rounded-pill bg-accent text-accent-ink" aria-hidden="true">
-                                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="m5 13 4 4L19 7" />
-                                        </svg>
-                                    </span>
-                                @endif
-                            </span>
-
-                            <span class="mt-1 block text-[14px] leading-relaxed text-muted">{{ $option['body'] }}</span>
-                        </span>
-                    </button>
-                @endforeach
-            </div>
-
-            @error('visibility') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-
-            <div class="card mt-6 p-5">
-                <p class="text-[13px] font-semibold uppercase tracking-widest text-muted">Campus rules</p>
-
-                <ul class="mt-3 space-y-2 text-[14px] leading-relaxed text-ink">
-                    <li class="flex gap-2">
-                        <span class="text-accent" aria-hidden="true">&bull;</span>
-                        <span>You must be 18 or older to use {{ config('app.name') }}.</span>
-                    </li>
-                    <li class="flex gap-2">
-                        <span class="text-accent" aria-hidden="true">&bull;</span>
-                        <span>No sexual content or solicitation. Reports of this lead to suspension.</span>
-                    </li>
-                    <li class="flex gap-2">
-                        <span class="text-accent" aria-hidden="true">&bull;</span>
-                        <span>No harassment, scams or fake accounts. Be decent to other students.</span>
-                    </li>
-                </ul>
-
-                <p class="mt-3 text-[13px] leading-relaxed text-muted">
-                    Use the Report button on any profile, post, comment or message. Reports are private and reviewed by the team.
-                </p>
-            </div>
-        @elseif ($step === 2)
-            <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">Pick your avatar</h1>
-            <p class="mt-2 text-[15px] leading-relaxed text-muted">This is what people see until they unlock your real photos.</p>
-
-            @if ($this->avatars->isEmpty())
-                <div class="card mt-6 flex flex-col items-center px-6 py-12 text-center">
-                    <div class="grid size-16 place-items-center rounded-pill bg-brand-soft text-brand-soft-ink" aria-hidden="true">
-                        <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="8" r="3.5" />
-                            <path d="M5 20a7 7 0 0 1 14 0" />
-                        </svg>
-                    </div>
-                    <h2 class="mt-4 text-[18px] font-semibold text-ink">No avatars yet</h2>
-                    <p class="mt-2 text-[14px] leading-relaxed text-muted">An admin needs to upload avatars for your gender before you can finish.</p>
-                </div>
-            @else
-                <div class="mt-6 grid grid-cols-3 gap-3" role="radiogroup" aria-label="Avatar">
-                    @foreach ($this->avatars as $avatar)
-                        <button
-                            type="button"
-                            wire:click="$set('avatarId', {{ $avatar->id }})"
-                            role="radio"
-                            aria-checked="{{ $avatarId === $avatar->id ? 'true' : 'false' }}"
-                            @class(['relative aspect-square overflow-hidden rounded-tile bg-chip transition', 'ring-2 ring-accent ring-offset-2' => $avatarId === $avatar->id])
-                        >
-                            <img src="{{ $avatar->url() }}" alt="" class="size-full object-cover" loading="lazy">
-
-                            @if ($avatarId === $avatar->id)
-                                <span class="absolute right-2 top-2 grid size-6 place-items-center rounded-pill bg-accent text-accent-ink" aria-hidden="true">
-                                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="m5 13 4 4L19 7" />
-                                    </svg>
-                                </span>
-                            @endif
-                        </button>
-                    @endforeach
-                </div>
-            @endif
-
-            @error('avatarId') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-        @elseif ($step === 3)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">Add your photos</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">
-                @if ($isPrivate)
-                    Hidden until someone unlocks you. Add up to {{ app(\App\Services\SettingsService::class)->get('max_photos') }} photos and {{ app(\App\Services\SettingsService::class)->get('max_videos') }} videos.
-                @else
-                    Your first photo becomes your profile picture. Add up to {{ app(\App\Services\SettingsService::class)->get('max_photos') }} photos and {{ app(\App\Services\SettingsService::class)->get('max_videos') }} videos.
-                @endif
+                Your profile is public to signed-in members. Your first photo becomes your profile picture. Add up to {{ app(\App\Services\SettingsService::class)->get('max_photos') }} photos and {{ app(\App\Services\SettingsService::class)->get('max_videos') }} videos.
             </p>
 
             <div class="mt-5 grid grid-cols-3 gap-2">
@@ -716,7 +522,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             @error('videoUploads') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
             @error('photoUploads.*') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
             @error('videoUploads.*') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-        @elseif ($step === 4)
+        @elseif ($step === 2)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">About you</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">A few details help people find something to say Hi about.</p>
 
@@ -760,7 +566,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
                     @error('level') <p class="mt-1.5 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
                 </div>
             </div>
-        @elseif ($step === 5)
+        @elseif ($step === 3)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">The little things</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">Share as much as you like. You can edit these later.</p>
 
@@ -823,7 +629,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
 
                 @error('heightCm') <p class="text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
             </div>
-        @elseif ($step === 6)
+        @elseif ($step === 4)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">Who do you want to see?</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">We use this to fill your Discover grid. You can change it later.</p>
 
@@ -846,7 +652,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             </div>
 
             @error('interestedIn') <p class="mt-3 text-[13px] font-medium text-danger">{{ $message }}</p> @enderror
-        @elseif ($step === 7)
+        @elseif ($step === 5)
             <h1 class="text-[30px] font-bold leading-tight tracking-tight text-ink">Where are you?</h1>
             <p class="mt-2 text-[15px] leading-relaxed text-muted">We use your location to show how far people are. Others only ever see rounded kilometres.</p>
 
@@ -898,7 +704,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             <p class="mb-2 text-center text-[13px] font-medium text-danger">{{ $message }}</p>
         @enderror
 
-        @if ($step < 7)
+        @if ($step < 5)
             <x-ui.button type="button" wire:click="next" wire:loading.attr="disabled" wire:target="next,uploadMedia">
                 Continue
             </x-ui.button>
