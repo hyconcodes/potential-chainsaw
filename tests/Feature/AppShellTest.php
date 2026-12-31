@@ -14,6 +14,7 @@ it('renders the authenticated shell with the dock', function () {
         ->assertSee('Hey &#64;amaka', false)
         ->assertSee('aria-label="Main"', false)
         ->assertSee(route('feed.index'), false)
+        ->assertSee(route('crushes.index'), false)
         ->assertSee(route('chats.index'), false);
 });
 

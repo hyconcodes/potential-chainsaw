@@ -5,7 +5,7 @@ description: UI and design system for Barnee (BAR-nee), the campus dating + anon
 
 # Barnee UI
 
-Design system for a soft, rounded, photo-forward mobile app. Adapted from a study of current concept-app UI (pastel washes, pill shapes, one confident accent, depth from shadows instead of borders) and fitted to this product: a **3-column profile grid**, **public profiles with Incognito**, **Crushes and coins**, and an **anonymous social feed**.
+Design system for a soft, rounded, photo-forward mobile app. Adapted from a study of current concept-app UI (pastel washes, pill shapes, one confident accent, depth from shadows instead of borders) and fitted to this product: a **2-column profile grid**, **public profiles with Incognito**, **Crushes and coins**, and an **anonymous social feed**.
 
 > Product update: there are no private profiles, locked media or paid unlocks. Every profile is public to signed-in members; Incognito hides a member from Discover only. Replace old unlock/private/lock guidance in the reference files with the Crush flow in `PRODUCT_SPEC.md`.
 
@@ -17,7 +17,7 @@ Stack facts: Laravel monolith, **Livewire + Tailwind + Alpine**, no SPA, mobile-
 2. Reuse an existing Blade component before writing markup. If none fits, create one in `resources/views/components/` and add it to the catalog in `references/components.md`.
 3. Use tokens only (`bg-canvas`, `rounded-card`, `shadow-soft`...). No raw hex colours, no arbitrary radii, no ad-hoc shadows in views.
 4. Build mobile first at 390px. Check 360, 390, and 430 widths. On wider screens keep the phone-width column centred (see Layout).
-5. Handle every state: loading (skeleton), empty, error, offline, not-enough-coins, not-subscribed, locked-private.
+5. Handle every state: loading (skeleton), empty, error, offline, not-enough-coins, not-subscribed, Crush pending, declined/cooldown.
 6. Run the checklist at the bottom before finishing.
 
 References (read only what you need):
@@ -36,7 +36,7 @@ References (read only what you need):
 - **Type:** Plus Jakarta Sans (fallbacks in tokens). Headlines 28-32px / 700 / tight tracking. Body 15px, gray `muted`. At most two weights in a region. Never text below 11px.
 - **Imagery:** photos and avatars sit in masks (stadium, circle, rounded square) with a white ring and soft shadow. Placeholders are gradient + initial, never a gray box.
 - **One primary action:** full-width pill, 54px tall, one per screen. Secondary actions are text links or `btn-secondary`.
-- **Navigation:** floating pill dock, not an edge-to-edge tab bar. Active tab = filled pill with icon + label.
+- **Navigation:** floating pill dock, not an edge-to-edge tab bar. Five items: **Home, Feed, Crushes, Chats, Me**, with Crushes in the middle and a pending badge. Active tab = filled pill with icon + label.
 - **Rhythm:** 8pt grid, 16-20px side padding on dense screens (grid, feed) and 24px on onboarding/forms, 24-32px section gaps.
 - **Decoration:** sparse. A sparkle, a sticker, or one soft wash per hero. Emoji only for Crush types and reaction bubbles - never as functional icons. Use inline SVG line icons (stroke 1.75) for everything else.
 
@@ -58,7 +58,7 @@ References (read only what you need):
 - Base design width 390px. Page = status safe area + header + scroll content + floating dock.
 - Use `min-h-dvh`, never `100vh`. Add `pt-safe` / `pb-safe` (see `app-ui.css`) and `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
 - Content scrolls under the dock; add bottom padding equal to dock height + 24px and a white gradient scrim above the dock.
-- **ASSUMPTION:** on screens >= 768px keep feed/chat/profile in a centred column (`max-w-[480px]`) on a soft tinted backdrop; the discovery grid may widen to 4 columns at `md` and 5 at `lg`. On mobile the grid is always **3 columns**, loading more on scroll.
+- **ASSUMPTION:** on screens >= 768px keep feed/chat/profile in a centred column (`max-w-[480px]`) on a soft tinted backdrop. The discovery grid is always **2 columns** at the app width, loading more on scroll.
 
 ## Brand
 
@@ -72,7 +72,7 @@ Short, warm, benefit-led. Headlines 2-5 words, body one or two sentences. CTA ve
 
 - Tap targets at least 44x44px. Where the visual is smaller (the Crush button is 36px tall), extend the hit area with padding or a pseudo-element.
 - Body text contrast at least 4.5:1; never gray text on a saturated gradient.
-- State is never colour alone: liked = filled icon, selected = ring + check, locked = lock icon, unread = dot + count.
+- State is never colour alone: liked = filled icon, selected = ring + check, pending = text banner, unread = dot + count.
 - Modals/sheets trap focus, close on Escape and backdrop tap, and return focus. Toasts use `aria-live="polite"`.
 - Inputs have visible labels or `aria-label`; OTP/PIN use `inputmode="numeric"` and `autocomplete="one-time-code"` where relevant.
 - Wrap decorative motion in `motion-safe:`; keep essential feedback working with reduced motion.

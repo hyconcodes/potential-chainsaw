@@ -14,8 +14,10 @@ use App\Models\Message;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletEntry;
+use App\Services\ChatService;
 use App\Services\CrushService;
 use App\Services\WalletService;
+use Livewire\Livewire;
 
 function crushSubscriber(int $coins = 100): User
 {
@@ -55,7 +57,8 @@ it('charges the sender and credits the platform when a Crush is sent', function 
         ->and($crush->type_name)->toBe($type->name)
         ->and(app(WalletService::class)->walletFor($sender)->total())->toBe(70)
         ->and(app(WalletService::class)->walletFor($recipient)->total())->toBe(0)
-        ->and(app(WalletService::class)->platformWallet()->earned_balance)->toBe(30);
+        ->and(app(WalletService::class)->platformWallet()->earned_balance)->toBe(30)
+        ->and(Conversation::query()->count())->toBe(1);
 
     $entries = WalletEntry::query()
         ->where('reference_type', $crush->getMorphClass())
@@ -95,6 +98,42 @@ it('pays the recipient their share when the Crush is accepted', function () {
 
     expect($entries->firstWhere('type', WalletEntryType::CrushPayout)->amount)->toBe(-24)
         ->and($entries->firstWhere('type', WalletEntryType::CrushEarning)->amount)->toBe(24);
+});
+
+it('keeps the chat closed until a pending Crush is accepted', function () {
+    $sender = crushSubscriber(100);
+    $recipient = crushRecipient();
+    $crush = app(CrushService::class)->send($sender, $recipient, activeCrushType());
+
+    $conversation = Conversation::query()->sole();
+
+    expect(app(ChatService::class)->conversationsFor($sender))->toBeEmpty();
+
+    expect(fn () => app(ChatService::class)->sendText($sender, $conversation, 'Hello'))
+        ->toThrow(InvalidArgumentException::class, 'Your Crush is still pending.');
+
+    app(CrushService::class)->accept($recipient, $crush);
+
+    $message = app(ChatService::class)->sendText($sender, $conversation->fresh(), 'Hello');
+
+    expect($message->body)->toBe('Hello')
+        ->and(app(ChatService::class)->conversationsFor($sender))->toHaveCount(1);
+});
+
+it('shows a pending banner instead of the chat composer', function () {
+    $sender = crushSubscriber(100);
+    $recipient = crushRecipient();
+    app(CrushService::class)->send($sender, $recipient, activeCrushType());
+
+    $conversation = Conversation::query()->sole();
+
+    $this->actingAs($sender);
+
+    Livewire::test('pages::chats.show', ['conversation' => $conversation])
+        ->assertSee('is pending')
+        ->assertSee('You can chat once they do')
+        ->assertSee('View Crushes')
+        ->assertDontSeeHtml('wire:model.live.debounce.300ms="body"');
 });
 
 it('is idempotent when the recipient accepts twice', function () {

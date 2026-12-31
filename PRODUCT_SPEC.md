@@ -77,18 +77,21 @@ Every place that shows a user (grid, feed, comments, chat, profile, search) reso
 
 ## 5. Discovery grid
 
-- Mobile layout: **3 columns x 2 rows visible**, infinite scroll loads more (`wire:intersect`). Page size 18 (multiple of 3).
+- Mobile layout: **2 columns x 2 rows visible**, infinite scroll loads more (`wire:intersect`). Page size 18.
 - No swiping.
-- Each card: profile picture, **username**, a **badge** with location (city/state), age, distance in km, and what they do (work); and a small **Crush** button.
+- Each card: a large profile picture, **username and age**, the school short name and city/state, and one action:
+  - **Crush** when there is no conversation yet;
+  - **Chat** when a conversation exists, including a Crush that is still pending.
+- The filter row starts with **All** (active when no filters are set), then **School**, **Age**, **Distance**, and a filter button.
 - Default filter: gender = the viewer's "interested in". Extra filters: **school, age range, distance**.
 - Order: nearest first, tie-break by last active.
 - Exclude: self, blocked in either direction, suspended/banned, incomplete onboarding, **Incognito members**.
-- Distance: Haversine on server, displayed rounded to nearest km (`<1 km` minimum). **Never send coordinates to the client.**
+- Distance: Haversine on server for ordering and filtering. **Never send coordinates to the client.**
 
 ## 5.1 Crushes and chat
 
 - **Crush from a card or profile.** A bottom sheet lists active Crush types with their emoji, name and coin price. The sender picks one and pays immediately.
-- **One pending Crush per pair.** The card reads "Crush pending" until the recipient answers.
+- **One pending Crush per pair.** Sending opens the conversation immediately; the card switches to **Chat**. The chat shows a pending banner and the composer stays closed until the recipient accepts. Declining removes the empty conversation so the card returns to **Crush** after the cooldown.
 - **Declining is non-refundable.** The platform keeps the full amount. The send sheet states this before charging.
 - **Accepting** pays the recipient `recipient_coins` into their earned bucket, keeps `price_coins - recipient_coins` for the platform, opens the conversation and posts a free Crush card.
 - **Declining** closes the request with an optional reason. The sender sees the reason in the Sent tab; push copy stays generic.
@@ -219,6 +222,8 @@ Pages: Dashboard, Users (search, suspend/ban, change username), School verificat
 
 ## 13. Main screens
 Landing/Login/Register/OTP, Terms, Privacy, Consent, Onboarding steps, Grid (home), Profile (own/other), Crush sheet, Crushes inbox (Received/Sent, decline sheet), Chat list + thread, Feed (For you / Following), Post detail with comments, Compose (with Anonymous toggle), Wallet (balances, plans, history, transfer, withdraw), Notifications, Settings (Incognito switch, PIN, school verification, blocked users, bank account), Admin area.
+
+The mobile dock has five items: **Home, Feed, Crushes, Chats, Me**. Crushes sits in the middle and carries a pending badge.
 
 ## 14. Non-goals for v1
 Selling phone numbers, swiping, group chats, voice/video calls, chat media, recurring billing, hashtags/trending, locked profiles, refunds for declined Crushes.

@@ -2,7 +2,6 @@
 
 use App\Livewire\Concerns\HandlesCrushes;
 use App\Models\Conversation;
-use App\Models\Crush;
 use App\Models\School;
 use App\Models\User;
 use App\Services\DiscoveryService;
@@ -92,19 +91,6 @@ new #[Title('Discover')] class extends Component
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, bool>
-     */
-    #[Computed]
-    public function pendingCrushMap(): \Illuminate\Support\Collection
-    {
-        return Crush::query()
-            ->pending()
-            ->sentBy($this->user)
-            ->get(['recipient_id'])
-            ->mapWithKeys(fn (Crush $crush): array => [(int) $crush->recipient_id => true]);
-    }
-
-    /**
      * @return \Illuminate\Support\Collection<int, School>
      */
     #[Computed]
@@ -184,7 +170,7 @@ new #[Title('Discover')] class extends Component
 
     private function refreshDiscovery(): void
     {
-        unset($this->discovery, $this->profiles, $this->hasMore, $this->conversationMap, $this->pendingCrushMap);
+        unset($this->discovery, $this->profiles, $this->hasMore, $this->conversationMap);
     }
 };
 ?>
@@ -232,18 +218,39 @@ new #[Title('Discover')] class extends Component
         <h1 class="text-[28px] font-bold leading-tight tracking-tight text-ink">Discover</h1>
         <p class="mt-1 text-[14px] text-muted">Hey &#64;{{ $this->user->username }}, find someone new.</p>
 
-        <div class="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+        <div class="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
                 type="button"
-                @class(['chip shrink-0', 'chip-on' => $this->schoolId !== ''])
-                x-on:click="$dispatch('open-sheet', { name: 'filters' })"
+                wire:click="clearFilters"
+                @class([
+                    'chip shrink-0 px-3',
+                    'chip-on' => $this->activeFilterCount === 0,
+                    'border border-line bg-white' => $this->activeFilterCount > 0,
+                ])
+                aria-pressed="{{ $this->activeFilterCount === 0 ? 'true' : 'false' }}"
             >
-                {{ $selectedSchool?->name ?? 'School' }}
+                All
             </button>
 
             <button
                 type="button"
-                @class(['chip shrink-0', 'chip-on' => $this->ageMin !== '' || $this->ageMax !== ''])
+                @class([
+                    'chip shrink-0 px-3',
+                    'chip-on' => $this->schoolId !== '',
+                    'border border-line bg-white' => $this->schoolId === '',
+                ])
+                x-on:click="$dispatch('open-sheet', { name: 'filters' })"
+            >
+                {{ $selectedSchool?->shortLabel() ?? 'School' }}
+            </button>
+
+            <button
+                type="button"
+                @class([
+                    'chip shrink-0 px-3',
+                    'chip-on' => $this->ageMin !== '' || $this->ageMax !== '',
+                    'border border-line bg-white' => $this->ageMin === '' && $this->ageMax === '',
+                ])
                 x-on:click="$dispatch('open-sheet', { name: 'filters' })"
             >
                 {{ $ageLabel }}
@@ -251,7 +258,11 @@ new #[Title('Discover')] class extends Component
 
             <button
                 type="button"
-                @class(['chip shrink-0', 'chip-on' => $this->distanceKm !== ''])
+                @class([
+                    'chip shrink-0 px-3',
+                    'chip-on' => $this->distanceKm !== '',
+                    'border border-line bg-white' => $this->distanceKm === '',
+                ])
                 x-on:click="$dispatch('open-sheet', { name: 'filters' })"
             >
                 {{ $distanceLabel }}
@@ -259,7 +270,7 @@ new #[Title('Discover')] class extends Component
 
             <button
                 type="button"
-                class="icon-btn ml-auto shrink-0"
+                class="icon-btn ml-auto shrink-0 bg-white shadow-soft"
                 aria-label="Filters"
                 x-on:click="$dispatch('open-sheet', { name: 'filters' })"
             >
@@ -302,13 +313,11 @@ new #[Title('Discover')] class extends Component
                 @endif
             </div>
         @else
-            <div class="grid grid-cols-3 gap-2 px-4">
+            <div class="grid grid-cols-2 gap-3 px-4">
                 @foreach ($this->profiles as $profileUser)
                     <x-profile-card
                         :user="$profileUser"
-                        :distance-label="$profileUser->distance_label"
                         :conversation-id="$this->conversationMap->get($profileUser->getKey())"
-                        :has-pending-crush="$this->pendingCrushMap->has($profileUser->getKey())"
                         wire:key="card-{{ $profileUser->getKey() }}"
                     />
                 @endforeach
@@ -317,13 +326,13 @@ new #[Title('Discover')] class extends Component
             @if ($this->hasMore)
                 <div wire:intersect="loadMore" class="h-px" aria-hidden="true"></div>
 
-                <div wire:loading wire:target="loadMore" class="mt-2 grid grid-cols-3 gap-2 px-4">
-                    @for ($i = 0; $i < 3; $i++)
-                        <div class="rounded-tile bg-white p-1.5 shadow-soft" aria-hidden="true">
+                <div wire:loading wire:target="loadMore" class="mt-3 grid grid-cols-2 gap-3 px-4">
+                    @for ($i = 0; $i < 2; $i++)
+                        <div class="rounded-tile bg-white p-2 shadow-soft" aria-hidden="true">
                             <div class="aspect-square w-full animate-pulse rounded-tile bg-chip"></div>
-                            <div class="mt-1.5 h-3 w-2/3 animate-pulse rounded-pill bg-chip"></div>
-                            <div class="mt-1 h-12 animate-pulse rounded-thumb bg-chip"></div>
-                            <div class="mt-1.5 h-9 animate-pulse rounded-pill bg-chip"></div>
+                            <div class="mt-2 h-3.5 w-2/3 animate-pulse rounded-pill bg-chip"></div>
+                            <div class="mt-1.5 h-3 w-4/5 animate-pulse rounded-pill bg-chip"></div>
+                            <div class="mt-2 h-11 animate-pulse rounded-pill bg-chip"></div>
                         </div>
                     @endfor
                 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\CrushStatus;
 use App\Enums\MessageType;
 use App\Enums\WalletEntryType;
 use App\Events\MessageSent;
@@ -9,6 +10,7 @@ use App\Exceptions\MessagingBlockedException;
 use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Block;
 use App\Models\Conversation;
+use App\Models\Crush;
 use App\Models\Message;
 use App\Models\User;
 use App\Notifications\NewMessageNotification;
@@ -68,6 +70,10 @@ class ChatService
 
         $recipient = $conversation->otherUser($sender);
         $this->assertPairCanChat($sender, $recipient);
+
+        if ($this->hasPendingCrush($sender, $recipient)) {
+            throw new InvalidArgumentException('Your Crush is still pending. You can chat once it is accepted.');
+        }
 
         if (! $sender->hasSubscribed()) {
             throw new SubscriptionRequiredException('Buy a coin plan before sending messages.');
@@ -141,6 +147,7 @@ class ChatService
 
         return Conversation::query()
             ->forUser($user)
+            ->whereNotNull('last_message_at')
             ->when($blocked !== [], fn ($query) => $query
                 ->whereNotIn('user_one_id', $blocked)
                 ->whereNotIn('user_two_id', $blocked))
@@ -207,6 +214,22 @@ class ChatService
     private function messageKey(User $sender): string
     {
         return 'chat-message:'.$sender->getKey();
+    }
+
+    private function hasPendingCrush(User $first, User $second): bool
+    {
+        return Crush::query()
+            ->where('status', CrushStatus::Pending)
+            ->where(function ($query) use ($first, $second): void {
+                $query->where(function ($query) use ($first, $second): void {
+                    $query->where('sender_id', $first->getKey())
+                        ->where('recipient_id', $second->getKey());
+                })->orWhere(function ($query) use ($first, $second): void {
+                    $query->where('sender_id', $second->getKey())
+                        ->where('recipient_id', $first->getKey());
+                });
+            })
+            ->exists();
     }
 
     private function assertMessagesAllowed(User $sender): void

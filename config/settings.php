@@ -222,7 +222,7 @@ return [
             'type' => 'int',
             'default' => 18,
             'rules' => ['required', 'integer', 'min:3', 'max:60'],
-            'help' => 'Profiles loaded per batch in the discovery grid.',
+            'help' => 'Profiles loaded per batch in the two-column discovery grid.',
         ],
 
         'post_body_max' => [

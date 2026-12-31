@@ -184,6 +184,14 @@
     }
 }
 
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 /* ---------- motion (decorative only) ---------- */
 @media (prefers-reduced-motion: no-preference) {
     .float {

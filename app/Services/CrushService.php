@@ -81,6 +81,8 @@ class CrushService
                     'pending_key' => Crush::pendingKeyForUsers((int) $sender->getKey(), (int) $recipient->getKey()),
                 ]);
 
+                $this->chat->open($sender, $recipient);
+
                 if ($price === 0) {
                     return $crush;
                 }
@@ -226,6 +228,12 @@ class CrushService
                 'decline_reason' => $reason,
                 'declined_at' => now(),
             ])->save();
+
+            $conversation = $this->chat->between($locked->recipient, $locked->sender);
+
+            if ($conversation !== null && ! $conversation->messages()->exists()) {
+                $conversation->delete();
+            }
 
             return $locked;
         }, 3);

@@ -172,7 +172,7 @@ it('loads the configured page size and reports more members', function () {
         ->and($second['has_more'])->toBeFalse();
 });
 
-it('renders distance labels without sending coordinates to the browser', function () {
+it('renders profiles without sending coordinates to the browser', function () {
     $viewer = discoveryViewer();
     discoveryWoman(['lat' => 6.5245], ['username' => 'close-by']);
 
@@ -180,7 +180,6 @@ it('renders distance labels without sending coordinates to the browser', functio
         ->get(route('home'))
         ->assertOk()
         ->assertSee('close-by')
-        ->assertSee('<1 km')
         ->assertDontSee('6.5245')
         ->assertDontSee('3.3792');
 });

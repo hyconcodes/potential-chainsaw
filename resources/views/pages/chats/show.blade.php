@@ -6,6 +6,7 @@ use App\Exceptions\SubscriptionRequiredException;
 use App\Livewire\Concerns\HandlesReports;
 use App\Models\Block;
 use App\Models\Conversation;
+use App\Models\Crush;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\ChatService;
@@ -80,6 +81,23 @@ new #[Title('Chat')] class extends Component
     public function messageCost(): int
     {
         return max(0, (int) app(SettingsService::class)->get('message_cost_coins'));
+    }
+
+    #[Computed]
+    public function pendingCrush(): ?Crush
+    {
+        return Crush::query()
+            ->pending()
+            ->where(function ($query): void {
+                $query->where(function ($query): void {
+                    $query->where('sender_id', $this->viewer->getKey())
+                        ->where('recipient_id', $this->otherUser->getKey());
+                })->orWhere(function ($query): void {
+                    $query->where('sender_id', $this->otherUser->getKey())
+                        ->where('recipient_id', $this->viewer->getKey());
+                });
+            })
+            ->first();
     }
 
     #[Computed]
@@ -208,8 +226,24 @@ new #[Title('Chat')] class extends Component
     </header>
 
     <main class="flex min-h-[calc(100dvh-11rem)] flex-col">
+        @if ($this->pendingCrush)
+            <div class="mx-4 mt-4 rounded-tile bg-brand-soft/60 p-4 text-center">
+                <p class="text-[15px] font-semibold text-brand-soft-ink">
+                    {{ $this->pendingCrush->type_emoji }} {{ $this->pendingCrush->type_name }} is pending
+                </p>
+                <p class="mt-1 text-[13px] leading-relaxed text-brand-soft-ink/80">
+                    @if ((int) $this->pendingCrush->sender_id === (int) $this->viewer->getKey())
+                        Waiting for &#64;{{ $other->username }} to accept. You can chat once they do.
+                    @else
+                        Accept or decline this Crush before you start chatting.
+                    @endif
+                </p>
+                <a href="{{ route('crushes.index') }}" class="chip chip-info mt-3" wire:navigate>View Crushes</a>
+            </div>
+        @endif
+
         <div class="flex-1 space-y-1 px-4 pt-4">
-            @if ($this->messages->isEmpty())
+            @if ($this->messages->isEmpty() && ! $this->pendingCrush)
                 <p class="py-10 text-center text-[14px] text-muted">Say hello.</p>
             @endif
 
@@ -250,6 +284,7 @@ new #[Title('Chat')] class extends Component
             ></div>
         </div>
 
+        @if (! $this->pendingCrush)
         <div class="sticky bottom-24 mt-4 bg-canvas px-4 pb-2 pt-2">
             <form wire:submit="send" class="flex items-end gap-2">
                 <input
@@ -292,6 +327,7 @@ new #[Title('Chat')] class extends Component
 
             @error('body') <p class="mt-1 px-1 text-[12px] font-medium text-danger">{{ $message }}</p> @enderror
         </div>
+        @endif
     </main>
 
     <x-sheet name="subscribe" title="Buy coins to keep chatting">
