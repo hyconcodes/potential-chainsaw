@@ -7,6 +7,14 @@
     </head>
     <body style="margin:0;padding:32px 20px;background:#f7f7f8;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#121212;">
         <div style="max-width:440px;margin:0 auto;background:#ffffff;border-radius:24px;padding:32px;box-shadow:0 10px 30px rgba(20,20,40,.08);">
+            <img
+                src="{{ url('/logo/barnee-mark-black-on-white.png') }}"
+                width="48"
+                height="48"
+                alt=""
+                style="display:block;width:48px;height:48px;margin:0 0 16px;border-radius:14px;"
+            >
+
             <p style="margin:0;font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5f5f66;">
                 {{ config('app.name') }}
             </p>

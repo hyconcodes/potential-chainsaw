@@ -7,9 +7,11 @@
     <span class="font-bold leading-none" style="font-size: {{ round($size * 0.4) }}px;">U</span>
 
     <span
-        class="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-white text-[9px] font-bold leading-none text-ink shadow-soft"
+        class="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-white shadow-soft"
         aria-hidden="true"
-    >{{ mb_substr(config('app.name'), 0, 1) }}</span>
+    >
+        <img src="{{ asset('icons/icon-32x32.png') }}" alt="" class="size-3" width="12" height="12">
+    </span>
 
     <span class="sr-only">Anonymous</span>
 </span>

@@ -90,7 +90,7 @@ self.addEventListener('push', (event) => {
         self.registration.showNotification(payload.title || 'New notification', {
             body: payload.body || 'Open the app to see more.',
             icon: payload.icon || '/icons/icon-192.png',
-            badge: payload.badge || '/icons/icon-192.png',
+            badge: payload.badge || '/logo/barnee-mark-transparent.png',
             tag: payload.tag || 'barnee',
             data: { url: target },
         }),

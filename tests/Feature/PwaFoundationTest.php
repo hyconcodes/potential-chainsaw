@@ -21,10 +21,16 @@ it('serves a manifest built from the application name', function () {
 it('ships the pwa assets referenced by the shell', function () {
     expect(public_path('offline.html'))->toBeFile()
         ->and(public_path('sw.js'))->toBeFile()
+        ->and(public_path('favicon.ico'))->toBeFile()
+        ->and(public_path('icons/icon-16x16.png'))->toBeFile()
+        ->and(public_path('icons/icon-32x32.png'))->toBeFile()
+        ->and(public_path('icons/icon-180x180.png'))->toBeFile()
         ->and(public_path('icons/icon-192.png'))->toBeFile()
         ->and(public_path('icons/icon-512.png'))->toBeFile()
         ->and(public_path('icons/icon-maskable-512.png'))->toBeFile()
-        ->and(public_path('icons/apple-touch-icon.png'))->toBeFile();
+        ->and(public_path('icons/apple-touch-icon.png'))->toBeFile()
+        ->and(public_path('logo/barnee-mark.svg'))->toBeFile()
+        ->and(public_path('logo/barnee-mark-transparent.png'))->toBeFile();
 });
 
 it('links the manifest and install metadata from the shell head', function () {

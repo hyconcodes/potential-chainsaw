@@ -53,7 +53,7 @@ abstract class BarneeNotification extends Notification implements ShouldQueue
             ->title($this->title())
             ->body($this->body())
             ->icon('/icons/icon-192.png')
-            ->badge('/icons/icon-192.png')
+            ->badge('/logo/barnee-mark-transparent.png')
             ->data(['url' => $this->url()])
             ->options(['TTL' => 3600]);
     }

@@ -13,8 +13,10 @@
         <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
 
         <link rel="manifest" href="{{ route('pwa.manifest') }}">
-        <link rel="icon" href="/icons/icon-192.png" type="image/png">
-        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png">
+        <link rel="apple-touch-icon" href="/icons/icon-180x180.png">
 
         @fonts
 
