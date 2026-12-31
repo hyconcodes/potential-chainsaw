@@ -3,11 +3,13 @@
         ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'grid'],
         ['route' => 'admin.reports', 'label' => 'Reports', 'icon' => 'flag'],
         ['route' => 'admin.users', 'label' => 'Users', 'icon' => 'users'],
+        ['route' => 'admin.email', 'label' => 'Compose', 'icon' => 'mail'],
         ['route' => 'admin.plans', 'label' => 'Plans', 'icon' => 'coin'],
         ['route' => 'admin.settings', 'label' => 'Settings', 'icon' => 'sliders'],
         ['route' => 'admin.avatars', 'label' => 'Avatars', 'icon' => 'image'],
         ['route' => 'admin.schools', 'label' => 'Schools', 'icon' => 'school'],
-        ['route' => 'admin.school-verifications', 'label' => 'Verifications', 'icon' => 'shield'],
+        ['route' => 'admin.campus-domains', 'label' => 'Campus domains', 'icon' => 'globe'],
+        ['route' => 'admin.school-verifications', 'label' => 'Campus verified', 'icon' => 'shield'],
         ['route' => 'admin.withdrawals', 'label' => 'Withdrawals', 'icon' => 'bank'],
         ['route' => 'admin.ledger', 'label' => 'Ledger', 'icon' => 'book'],
         ['route' => 'admin.crushes', 'label' => 'Crushes', 'icon' => 'heart'],
@@ -86,6 +88,14 @@
                             @case('sparkles')
                                 <path d="M12 3.5 13.6 8l4.4 1.6-4.4 1.6L12 15.5l-1.6-4.3L6 9.6 10.4 8 12 3.5Z" />
                                 <path d="M18.5 14.5v4M16.5 16.5h4" />
+                                @break
+                            @case('globe')
+                                <circle cx="12" cy="12" r="8.5" />
+                                <path d="M3.5 12h17M12 3.5c2.2 2.3 3.4 5.2 3.4 8.5S14.2 18.2 12 20.5C9.8 18.2 8.6 15.3 8.6 12S9.8 5.8 12 3.5Z" />
+                                @break
+                            @case('mail')
+                                <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+                                <path d="m4.5 7 7.5 6 7.5-6" />
                                 @break
                             @case('flag')
                                 <path d="M5 21V4M5 4h11l-1.5 4L16 12H5" />

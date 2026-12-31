@@ -1,9 +1,13 @@
 <?php
 
+use App\Enums\WithdrawalStatus;
 use App\Models\Crush;
 use App\Models\User;
 use App\Notifications\CrushReceivedNotification;
+use App\Notifications\SchoolVerificationNotification;
 use App\Notifications\TransferReceivedNotification;
+use App\Notifications\WithdrawalStatusNotification;
+use App\Services\SettingsService;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
@@ -113,4 +117,36 @@ it('ignores a notification link that points off the app', function () {
         ->assertRedirect(route('notifications.index'));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
+});
+
+it('hides withdrawal notifications while withdrawals are off', function () {
+    $user = notificationPageMember();
+    $user->notify(new WithdrawalStatusNotification(WithdrawalStatus::Paid));
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::notifications')
+        ->assertDontSee('Withdrawal update')
+        ->assertSee('Nothing yet');
+
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
+    Livewire::test('pages::notifications')
+        ->assertSee('Withdrawal update');
+});
+
+it('hides campus verification notifications while the feature is off', function () {
+    $user = notificationPageMember();
+    $user->notify(new SchoolVerificationNotification(verified: true));
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::notifications')
+        ->assertDontSee('Campus verification')
+        ->assertSee('Nothing yet');
+
+    app(SettingsService::class)->set('campus_verification_enabled', true);
+
+    Livewire::test('pages::notifications')
+        ->assertSee('Campus verification');
 });

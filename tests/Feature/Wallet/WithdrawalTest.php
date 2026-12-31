@@ -195,8 +195,9 @@ it('refuses withdrawals until a coin-to-naira rate is set', function () {
     expect(Withdrawal::query()->count())->toBe(0);
 });
 
-it('requires a verified school email and a saved bank account', function () {
+it('requires campus verification while enabled and a saved bank account', function () {
     openWithdrawals();
+    app(SettingsService::class)->set('campus_verification_enabled', true);
 
     $unverified = User::factory()->onboarded()->withPin()->create();
     Wallet::factory()->for($unverified)->withBalances(earned: 500)->create();

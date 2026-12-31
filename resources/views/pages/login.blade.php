@@ -10,7 +10,7 @@ use Livewire\Component;
 
 new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
 {
-    public string $email = '';
+    public string $username = '';
 
     public string $password = '';
 
@@ -19,24 +19,24 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
     public function login(): void
     {
         $this->validate([
-            'email' => ['required', 'string', 'email'],
+            'username' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string'],
         ]);
 
-        $this->email = Str::lower(trim($this->email));
+        $this->username = Str::lower(trim($this->username));
         $throttleKey = $this->throttleKey();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.',
+                'username' => 'Too many attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.',
             ]);
         }
 
-        if (! Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
+        if (! Auth::attempt(['username' => $this->username, 'password' => $this->password], $this->remember)) {
             RateLimiter::hit($throttleKey, 60);
 
             throw ValidationException::withMessages([
-                'email' => 'These credentials do not match our records.',
+                'username' => 'These credentials do not match our records.',
             ]);
         }
 
@@ -54,7 +54,7 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
             session()->invalidate();
             session()->regenerateToken();
 
-            throw ValidationException::withMessages(['email' => $message]);
+            throw ValidationException::withMessages(['username' => $message]);
         }
 
         if (! $user->hasVerifiedEmail()) {
@@ -74,7 +74,7 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
 
     protected function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->email).'|'.request()->ip());
+        return Str::transliterate(Str::lower($this->username).'|'.request()->ip());
     }
 };
 ?>
@@ -97,11 +97,12 @@ new #[Layout('layouts::guest')] #[Title('Log in')] class extends Component
 
     <form wire:submit="login" class="mt-6 space-y-4">
         <x-ui.field
-            name="email"
-            label="Email"
-            type="email"
-            wire:model="email"
-            autocomplete="email"
+            name="username"
+            label="Username"
+            wire:model="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
             autofocus
             required
         />

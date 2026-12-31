@@ -41,6 +41,8 @@
 
         <x-push-prompt :auto="session('push-prompt', false)" />
 
+        @livewire('campus-verification-prompt')
+
         @livewireScripts
     </body>
 </html>

@@ -2,7 +2,7 @@
 
 <span {{ $attributes->class('inline-flex items-center gap-2.5') }}>
     <img
-        src="{{ asset('logo/barnee-mark.svg') }}"
+        src="{{ asset('logo/barnee-main.png') }}"
         alt="{{ $withName ? '' : config('app.name') }}"
         width="{{ $size }}"
         height="{{ $size }}"

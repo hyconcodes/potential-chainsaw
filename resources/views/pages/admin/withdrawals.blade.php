@@ -145,11 +145,11 @@ new #[Layout('layouts::admin')] #[Title('Withdrawals')] class extends AdminCompo
 
         <p class="mt-3 text-[13px] leading-relaxed text-muted">
             @if (! $withdrawEnabled)
-                Members see "Coming soon" on the wallet. Nothing is paid out.
+                Every withdrawal entry point and related copy is hidden from members. Nothing is paid out.
             @elseif ($this->rate === null)
                 Withdrawals are switched on but unusable until a coin-to-naira rate is set in Settings.
             @else
-                Withdrawals are live. Members still need a verified school email, a PIN and a resolved bank account.
+                Withdrawals are live. Members need a PIN and a resolved bank account; campus email verification is also required while that setting is on.
             @endif
         </p>
 

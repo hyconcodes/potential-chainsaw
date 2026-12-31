@@ -67,6 +67,7 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/settings', 'pages::admin.settings')->name('settings');
     Route::livewire('/avatars', 'pages::admin.avatars')->name('avatars');
     Route::livewire('/schools', 'pages::admin.schools')->name('schools');
+    Route::livewire('/campus-domains', 'pages::admin.campus-domains')->name('campus-domains');
     Route::livewire('/school-verifications', 'pages::admin.school-verifications')->name('school-verifications');
     Route::livewire('/withdrawals', 'pages::admin.withdrawals')->name('withdrawals');
     Route::livewire('/ledger', 'pages::admin.ledger')->name('ledger');
@@ -74,5 +75,6 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::livewire('/crush-types', 'pages::admin.crush-types')->name('crush-types');
     Route::livewire('/reports', 'pages::admin.reports')->name('reports');
     Route::livewire('/users', 'pages::admin.users')->name('users');
+    Route::livewire('/email', 'pages::admin.email')->name('email');
     Route::livewire('/audit-log', 'pages::admin.audit-log')->name('audit-log');
 });

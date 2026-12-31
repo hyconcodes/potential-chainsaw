@@ -20,13 +20,13 @@ new #[Title('Notifications')] class extends Component
     #[Computed]
     public function items(): LengthAwarePaginator
     {
-        return $this->user->notifications()->paginate(20);
+        return $this->user->visibleNotifications()->paginate(20);
     }
 
     #[Computed]
     public function unreadCount(): int
     {
-        return $this->user->unreadNotifications()->count();
+        return $this->user->visibleUnreadCount();
     }
 
     /**
@@ -35,7 +35,7 @@ new #[Title('Notifications')] class extends Component
      */
     public function open(string $id): void
     {
-        $notification = $this->user->notifications()->whereKey($id)->first();
+        $notification = $this->user->visibleNotifications()->whereKey($id)->first();
 
         if ($notification === null) {
             return;
@@ -58,7 +58,7 @@ new #[Title('Notifications')] class extends Component
 
     public function markAllRead(): void
     {
-        $this->user->unreadNotifications()->update(['read_at' => now()]);
+        $this->user->visibleNotifications()->whereNull('read_at')->update(['read_at' => now()]);
 
         unset($this->user, $this->items, $this->unreadCount);
     }

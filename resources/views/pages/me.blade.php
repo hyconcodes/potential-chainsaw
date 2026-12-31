@@ -3,6 +3,7 @@
 use App\Models\Crush;
 use App\Models\Media;
 use App\Services\MediaService;
+use App\Services\SettingsService;
 use App\Support\MediaVisibility;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -29,13 +30,25 @@ new #[Title('Me')] class extends Component
     #[Computed]
     public function unreadNotifications(): int
     {
-        return $this->user->unreadNotifications()->count();
+        return $this->user->visibleUnreadCount();
     }
 
     #[Computed]
     public function pendingCrushCount(): int
     {
         return Crush::query()->pending()->receivedBy($this->user)->count();
+    }
+
+    #[Computed]
+    public function withdrawEnabled(): bool
+    {
+        return (bool) app(SettingsService::class)->get('withdraw_enabled');
+    }
+
+    #[Computed]
+    public function campusEnabled(): bool
+    {
+        return (bool) app(SettingsService::class)->get('campus_verification_enabled');
     }
 
     /**
@@ -94,6 +107,15 @@ new #[Title('Me')] class extends Component
 
                 @if ($this->profile->school)
                     <span class="chip">{{ $this->profile->school->name }}</span>
+                @endif
+
+                @if ($this->campusEnabled && $this->user->isCampusVerified())
+                    <span class="chip bg-success/10 text-success">
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m5 13 4 4L19 7" />
+                        </svg>
+                        Campus verified
+                    </span>
                 @endif
             @endif
         </div>
@@ -214,7 +236,13 @@ new #[Title('Me')] class extends Component
 
             <div class="min-w-0 flex-1">
                 <h2 class="text-[18px] font-semibold text-ink">Wallet</h2>
-                <p class="mt-1 text-[14px] text-muted">Transfer coins, withdraw earnings and see your history</p>
+                <p class="mt-1 text-[14px] text-muted">
+                    @if ($this->withdrawEnabled)
+                        Transfer coins, withdraw earnings and see your history
+                    @else
+                        Transfer coins and see your history
+                    @endif
+                </p>
             </div>
 
             <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -252,7 +280,7 @@ new #[Title('Me')] class extends Component
 
             <div class="min-w-0 flex-1">
                 <h2 class="text-[18px] font-semibold text-ink">Settings</h2>
-                <p class="mt-1 text-[14px] text-muted">PIN, school verification and bank account</p>
+                <p class="mt-1 text-[14px] text-muted">PIN, notifications and account controls</p>
             </div>
 
             <svg class="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

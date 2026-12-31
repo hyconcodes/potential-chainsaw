@@ -29,8 +29,7 @@ it('ships the pwa assets referenced by the shell', function () {
         ->and(public_path('icons/icon-512.png'))->toBeFile()
         ->and(public_path('icons/icon-maskable-512.png'))->toBeFile()
         ->and(public_path('icons/apple-touch-icon.png'))->toBeFile()
-        ->and(public_path('logo/barnee-mark.svg'))->toBeFile()
-        ->and(public_path('logo/barnee-mark-transparent.png'))->toBeFile();
+        ->and(public_path('logo/barnee-main.png'))->toBeFile();
 });
 
 it('links the manifest and install metadata from the shell head', function () {

@@ -12,7 +12,7 @@ enum OtpPurpose: string
     {
         return match ($this) {
             self::EmailVerification => 'email verification',
-            self::SchoolVerification => 'school verification',
+            self::SchoolVerification => 'campus verification',
             self::Transfer => 'coin transfer',
         };
     }

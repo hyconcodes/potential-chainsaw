@@ -189,7 +189,6 @@ class TestUsersSeeder extends Seeder
                 $location = self::LOCATIONS[mb_strtolower((string) $school->state)] ?? self::LOCATIONS['lagos'];
 
                 $subscribed = $index <= 80;
-                $verified = $index <= 60;
 
                 $user = User::query()->firstOrNew(['email' => $email]);
 
@@ -202,8 +201,6 @@ class TestUsersSeeder extends Seeder
                     'has_subscribed_at' => $subscribed ? now()->subDays(($index % 20) + 1) : null,
                     'pin_failed_attempts' => 0,
                     'pin_locked_until' => null,
-                    'school_email' => $verified ? $username.'@student.barnee.test' : null,
-                    'school_verified_at' => $verified ? now()->subDays(($index % 20) + 1) : null,
                     'terms_accepted_at' => now(),
                     'privacy_accepted_at' => now(),
                     'consent_version' => config('legal.version'),

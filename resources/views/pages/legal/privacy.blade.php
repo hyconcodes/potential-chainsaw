@@ -26,7 +26,10 @@ new #[Layout('layouts::guest')] #[Title('Privacy')] class extends Component {};
             <h2 class="text-[18px] font-semibold">1. What we collect</h2>
             <p class="mt-1 text-muted">
                 Account details (email, username, date of birth, gender), profile details you add, photos and videos, posts and comments,
-                messages, coin and transfer records, school verification details, and limited device and location data needed to run the app.
+                messages, coin and transfer records, verification details, and limited device and location data needed to run the app.
+                @if (app(\App\Services\SettingsService::class)->get('campus_verification_enabled'))
+                    Campus verification stores your institution and email domain, never the full campus email.
+                @endif
             </p>
         </section>
 
@@ -41,7 +44,7 @@ new #[Layout('layouts::guest')] #[Title('Privacy')] class extends Component {};
         <section>
             <h2 class="text-[18px] font-semibold">3. Why we use it</h2>
             <p class="mt-1 text-muted">
-                To run your account, show profiles and posts, deliver messages and Crushes, process coin purchases and withdrawals, verify school emails,
+                To run your account, show profiles and posts, deliver messages and Crushes, process coin purchases{{ app(\App\Services\SettingsService::class)->get('withdraw_enabled') ? ' and withdrawals' : '' }}{{ app(\App\Services\SettingsService::class)->get('campus_verification_enabled') ? ', verify campus emails' : '' }},
                 prevent abuse, and keep the app safe.
             </p>
         </section>
@@ -49,7 +52,7 @@ new #[Layout('layouts::guest')] #[Title('Privacy')] class extends Component {};
         <section>
             <h2 class="text-[18px] font-semibold">4. Payments</h2>
             <p class="mt-1 text-muted">
-                Payments and payouts are handled by our payment partner. We store references and amounts, not your full card details.
+                Payments{{ app(\App\Services\SettingsService::class)->get('withdraw_enabled') ? ' and payouts' : '' }} are handled by our payment partner. We store references and amounts, not your full card details.
             </p>
         </section>
 
@@ -70,7 +73,10 @@ new #[Layout('layouts::guest')] #[Title('Privacy')] class extends Component {};
 
         <section>
             <h2 class="text-[18px] font-semibold">7. Contact</h2>
-            <p class="mt-1 text-muted">Privacy questions can be sent to the support address shown in the app.</p>
+            <p class="mt-1 text-muted">
+                Privacy questions can be sent to
+                <a href="mailto:{{ config('mail.reply_to.address') }}" class="font-semibold underline underline-offset-2">{{ config('mail.reply_to.address') }}</a>.
+            </p>
         </section>
     </div>
 

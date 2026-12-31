@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Notifications\SchoolVerificationNotification;
+use App\Notifications\WithdrawalStatusNotification;
+use App\Services\SettingsService;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use NotificationChannels\WebPush\HasPushSubscriptions;
@@ -26,6 +30,10 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
     'pin_locked_until',
     'school_email',
     'school_verified_at',
+    'campus_email_domain',
+    'campus_institution',
+    'campus_email_hash',
+    'campus_verified_at',
     'terms_accepted_at',
     'privacy_accepted_at',
     'consent_version',
@@ -55,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'pin_failed_attempts' => 'integer',
             'pin_locked_until' => 'datetime',
             'school_verified_at' => 'datetime',
+            'campus_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'privacy_accepted_at' => 'datetime',
             'warned_at' => 'datetime',
@@ -79,9 +88,17 @@ class User extends Authenticatable implements MustVerifyEmail
         return filled($this->pin_hash);
     }
 
+    public function isCampusVerified(): bool
+    {
+        return $this->campus_verified_at !== null;
+    }
+
+    /**
+     * Kept for older call sites while the campus flow replaces school emails.
+     */
     public function isSchoolVerified(): bool
     {
-        return $this->school_verified_at !== null;
+        return $this->isCampusVerified();
     }
 
     public function isSuspended(): bool
@@ -298,6 +315,30 @@ class User extends Authenticatable implements MustVerifyEmail
      * Whether this member has accepted the current legal terms and privacy
      * notice. Admins are exempt from the member consent gate.
      */
+    /**
+     * Notifications whose feature is currently visible to members.
+     */
+    public function visibleNotifications(): MorphMany
+    {
+        $query = $this->notifications();
+        $settings = app(SettingsService::class);
+
+        if (! (bool) $settings->get('campus_verification_enabled')) {
+            $query->where('type', '!=', SchoolVerificationNotification::class);
+        }
+
+        if (! (bool) $settings->get('withdraw_enabled')) {
+            $query->where('type', '!=', WithdrawalStatusNotification::class);
+        }
+
+        return $query;
+    }
+
+    public function visibleUnreadCount(): int
+    {
+        return $this->visibleNotifications()->whereNull('read_at')->count();
+    }
+
     public function hasAcceptedConsent(): bool
     {
         if ($this->isAdmin()) {

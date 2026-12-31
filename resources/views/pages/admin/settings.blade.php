@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\AdminComponent;
+use App\Models\CampusEmailDomain;
 use App\Services\AuditLogger;
 use App\Services\SettingsService;
 use Livewire\Attributes\Layout;
@@ -33,6 +34,12 @@ new #[Layout('layouts::admin')] #[Title('Settings')] class extends AdminComponen
         }
 
         $this->validate($rules, [], $attributes);
+
+        if ((bool) ($this->form['campus_verification_enabled'] ?? false) && ! CampusEmailDomain::query()->active()->exists()) {
+            $this->addError('form.campus_verification_enabled', 'Add at least one active campus domain before turning campus verification on.');
+
+            return;
+        }
 
         $before = $settings->all();
         $values = [];

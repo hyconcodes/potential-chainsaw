@@ -23,7 +23,9 @@ it('greets guests with the welcome screen', function () {
 it('renders the login screen for guests', function () {
     $this->get('/login')
         ->assertOk()
-        ->assertSee('Welcome back');
+        ->assertSee('Welcome back')
+        ->assertSee('Username')
+        ->assertDontSee('name="email"', false);
 });
 
 it('redirects authenticated users away from the login screen', function () {
@@ -114,11 +116,11 @@ it('rejects registration when the password confirmation does not match', functio
     expect(User::query()->count())->toBe(0);
 });
 
-it('logs a verified onboarded user in', function () {
-    $user = User::factory()->onboarded()->create(['email' => 'tobi@example.com']);
+it('logs a verified onboarded user in with username and password', function () {
+    $user = User::factory()->onboarded()->create(['username' => 'tobi', 'email' => 'tobi@example.com']);
 
     Livewire::test('pages::login')
-        ->set('email', 'TOBI@example.com')
+        ->set('username', 'TOBI')
         ->set('password', 'password')
         ->call('login')
         ->assertHasNoErrors()
@@ -128,10 +130,10 @@ it('logs a verified onboarded user in', function () {
 });
 
 it('sends an unverified user to the verification screen after login', function () {
-    $user = User::factory()->unverified()->create(['email' => 'tobi@example.com']);
+    $user = User::factory()->unverified()->create(['username' => 'tobi', 'email' => 'tobi@example.com']);
 
     Livewire::test('pages::login')
-        ->set('email', 'tobi@example.com')
+        ->set('username', 'tobi')
         ->set('password', 'password')
         ->call('login')
         ->assertHasNoErrors()
@@ -141,10 +143,10 @@ it('sends an unverified user to the verification screen after login', function (
 });
 
 it('sends a verified user without a finished profile to onboarding', function () {
-    $user = User::factory()->create(['email' => 'tobi@example.com']);
+    $user = User::factory()->create(['username' => 'tobi', 'email' => 'tobi@example.com']);
 
     Livewire::test('pages::login')
-        ->set('email', 'tobi@example.com')
+        ->set('username', 'tobi')
         ->set('password', 'password')
         ->call('login')
         ->assertHasNoErrors()
@@ -154,32 +156,32 @@ it('sends a verified user without a finished profile to onboarding', function ()
 });
 
 it('rejects invalid credentials', function () {
-    User::factory()->create(['email' => 'tobi@example.com']);
+    User::factory()->create(['username' => 'tobi', 'email' => 'tobi@example.com']);
 
     Livewire::test('pages::login')
-        ->set('email', 'tobi@example.com')
+        ->set('username', 'tobi')
         ->set('password', 'wrong-password')
         ->call('login')
-        ->assertHasErrors(['email']);
+        ->assertHasErrors(['username']);
 
     $this->assertGuest();
 });
 
 it('throttles repeated failed login attempts', function () {
-    User::factory()->create(['email' => 'tobi@example.com']);
+    User::factory()->create(['username' => 'tobi', 'email' => 'tobi@example.com']);
 
     foreach (range(1, 5) as $attempt) {
         Livewire::test('pages::login')
-            ->set('email', 'tobi@example.com')
+            ->set('username', 'tobi')
             ->set('password', 'wrong-password')
             ->call('login');
     }
 
     Livewire::test('pages::login')
-        ->set('email', 'tobi@example.com')
+        ->set('username', 'tobi')
         ->set('password', 'password')
         ->call('login')
-        ->assertHasErrors(['email'])
+        ->assertHasErrors(['username'])
         ->assertSee('Too many attempts');
 
     $this->assertGuest();
@@ -295,4 +297,16 @@ it('throttles verification code resends', function () {
         ->assertDispatched('toast');
 
     expect(Otp::query()->count())->toBe(1);
+});
+
+it('uses the public reply-to address on legal pages', function () {
+    expect(config('mail.reply_to.address'))->toBe('barnee.app@gmail.com');
+
+    $this->get(route('legal.terms'))
+        ->assertOk()
+        ->assertSee('barnee.app@gmail.com');
+
+    $this->get(route('legal.privacy'))
+        ->assertOk()
+        ->assertSee('barnee.app@gmail.com');
 });

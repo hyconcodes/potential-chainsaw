@@ -60,6 +60,11 @@ return [
             'description' => 'Post and comment limits and how many posts load per feed page.',
         ],
 
+        'campus' => [
+            'label' => 'Campus verification',
+            'description' => 'Prompt members to verify an institutional email. Manage allowed domains on the Campus domains page.',
+        ],
+
         'crushes' => [
             'label' => 'Crushes',
             'description' => 'How often members can send Crushes and how long a declined pair must wait.',
@@ -268,6 +273,15 @@ return [
             'default' => 10,
             'rules' => ['required', 'integer', 'min:3', 'max:50'],
             'help' => 'Posts loaded per batch in the feed and profile post lists.',
+        ],
+
+        'campus_verification_enabled' => [
+            'group' => 'campus',
+            'label' => 'Campus verification',
+            'type' => 'bool',
+            'default' => false,
+            'rules' => ['boolean'],
+            'help' => 'When on, unverified members see the campus email sheet after login. Turning it off hides every campus-verification UI and requirement.',
         ],
 
         'crush_per_hour' => [

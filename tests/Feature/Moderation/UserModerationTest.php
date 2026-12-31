@@ -69,15 +69,16 @@ it('logs out a suspended account on the next request', function () {
 
 it('refuses login for a banned account', function () {
     $banned = User::factory()->banned()->create([
+        'username' => 'banned',
         'email' => 'banned@example.com',
         'password' => 'password',
     ]);
 
     Livewire::test('pages::login')
-        ->set('email', 'banned@example.com')
+        ->set('username', 'banned')
         ->set('password', 'password')
         ->call('login')
-        ->assertHasErrors('email');
+        ->assertHasErrors('username');
 
     $this->assertGuest();
 });

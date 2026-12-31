@@ -3,18 +3,18 @@
 use App\Enums\WithdrawalStatus;
 use App\Mail\OtpMail;
 use App\Models\BankAccount;
+use App\Models\CampusEmailDomain;
 use App\Models\Comment;
 use App\Models\Post;
-use App\Models\School;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\AuditLogger;
+use App\Services\CampusVerificationService;
 use App\Services\ChatService;
 use App\Services\FollowService;
 use App\Services\Payments\FakeGateway;
 use App\Services\Payments\PayoutResult;
 use App\Services\PostService;
-use App\Services\SchoolVerificationService;
 use App\Services\SettingsService;
 use App\Services\TransferService;
 use App\Services\WithdrawalService;
@@ -139,18 +139,13 @@ it('notifies a comment author when their comment is liked', function () {
 });
 
 it('notifies the recipient of a coin transfer', function () {
-    Mail::fake();
-
     $sender = User::factory()->onboarded()->schoolVerified()->withPin()->create();
     Wallet::factory()->for($sender)->withBalances(purchased: 100, earned: 0)->create();
 
     $recipient = notificationMember(['username' => 'coinreceiver']);
     $service = app(TransferService::class);
 
-    $service->sendCode($sender);
-    $code = Mail::sent(OtpMail::class)->last()->code;
-
-    $service->transfer($sender, 'coinreceiver', 10, '1234', $code);
+    $service->transfer($sender, 'coinreceiver', 10, '1234');
 
     expect(notificationData($recipient)['title'])->toBe('Coins received');
 });
@@ -172,28 +167,29 @@ it('notifies a member when a withdrawal is paid or fails', function () {
         ->and(notificationData($failed)['body'])->toBe('Your withdrawal could not be completed.');
 });
 
-it('notifies a member when their school email is verified or revoked', function () {
+it('notifies a member when their campus email is verified or revoked', function () {
     Mail::fake();
 
-    $school = School::factory()->create();
-    $user = notificationMember();
-    $user->profile->forceFill(['school_id' => $school->getKey()])->save();
+    app(SettingsService::class)->set('campus_verification_enabled', true);
+    CampusEmailDomain::factory()->create(['domain' => 'bouesti.edu.ng']);
 
-    $service = app(SchoolVerificationService::class);
-    $service->send($user, 'student@unilag.edu.ng');
+    $user = notificationMember();
+    $service = app(CampusVerificationService::class);
+
+    $service->send($user, 'student@bouesti.edu.ng');
     $code = Mail::sent(OtpMail::class)->last()->code;
 
-    $service->verify($user, 'student@unilag.edu.ng', $code);
+    $service->verify($user, 'student@bouesti.edu.ng', $code);
 
     $bodies = $user->notifications()->get()->map(fn ($notification): string => $notification->data['body']);
 
-    expect($bodies)->toContain('Your school email is verified.');
+    expect($bodies)->toContain('Your campus email is verified.');
 
     $service->revoke($user->fresh(), app(AuditLogger::class));
 
     $bodies = $user->notifications()->get()->map(fn ($notification): string => $notification->data['body']);
 
-    expect($bodies)->toContain('Your school verification was removed.');
+    expect($bodies)->toContain('Your campus verification was removed.');
 });
 
 it('never leaks anonymous authorship through a notification payload', function () {

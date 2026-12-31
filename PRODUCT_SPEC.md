@@ -29,12 +29,12 @@ Core idea: every profile is **public to signed-in members** by default. Members 
 - **Subscribed:** the user has bought at least one coin plan. (`users.has_subscribed_at` set on first successful plan purchase.)
 - **Purchased coins / Earned coins:** two wallet buckets. Only earned coins are withdrawable.
 - **Platform wallet:** system wallet that receives Crush fees and other admin fees.
-- **School-verified:** the user verified a school email by OTP.
+- **Campus-verified:** the user verified an allowlisted `.edu.ng` email by OTP. Only the institution, domain, hash and timestamp are stored.
 
 ## 3. Accounts, auth, onboarding
 
 **Register:** email, unique username, password, date of birth (must be 18+), gender (male | female). Then email OTP verification.
-- Username is unique and immutable for the user (admin can change). Transfers use it.
+- Login uses **username + password**. The username is unique, lower-case and immutable for the user (admin can change). Transfers use it.
 - OTP: 6 digits, hashed, 10-minute expiry, 5 attempts, resend throttled.
 - Use a first-party Laravel auth scaffold compatible with Livewire; do not hand-roll hashing or sessions.
 
@@ -56,9 +56,11 @@ Core idea: every profile is **public to signed-in members** by default. Members 
 
 **Security PIN:** 4-digit PIN created the first time the user does a money action (transfer or withdrawal). Hashed. Lockout after 5 wrong attempts for 15 minutes.
 
-**School verification (optional):** user enters a school email, an OTP is sent to it, and on success `school_verified_at` is set and the email is stored.
-- Unverified users have full access to everything **except transfer and withdraw**.
-- Admin can see the school email each user verified with and press **Revoke**, which clears verification and re-blocks transfer/withdraw.
+**Campus verification (optional):** registration accepts any email and every member has full access to the app from day one. An admin toggles campus verification in Settings.
+- When on: an unverified member sees a **campus email sheet once per login session** (dismissible); verified members do not. The member enters an email whose domain is on the admin-managed `.edu.ng` allowlist. A 6-digit OTP is sent; success stores only the institution, domain, a one-way hash and the verified timestamp. The full campus email is not retained.
+- When off: no prompt, no Settings section, no badge, no verification copy, no notifications and no requirement.
+- **Transfers are never gated by campus verification.** Withdrawals require it only while the campus toggle is on and withdrawals are enabled.
+- Admin can see each verified member's institution and domain (not the full email) and revoke. Every revoke is audited.
 
 ## 4. Profiles and media visibility
 
@@ -161,13 +163,14 @@ Seed (names are placeholders):
 
 ### 7.5 Transfer by username
 - Sender enters recipient username and amount. Confirmation screen shows the recipient's public profile identity.
-- Rules: sender must be **school-verified**; amount ≤ `transfer_max_amount` (default 500); fee = `transfer_fee_percent` (default 2%) of the amount, **paid by the sender on top** (**ASSUMPTION**) and credited to the platform wallet; confirm with **4-digit PIN + email OTP**.
+- Rules: any onboarded member can transfer regardless of campus verification; amount ≤ `transfer_max_amount` (default 500); fee = `transfer_fee_percent` (default 2%) of the amount, **paid by the sender on top** (**ASSUMPTION**) and credited to the platform wallet; confirm with the **4-digit PIN only**.
 - **Bucket rule (ASSUMPTION, important):** transferred coins **keep their origin bucket**. Coins that came from the sender's purchased bucket arrive as purchased in the recipient's wallet; coins from earned arrive as earned. This stops "buy coins, transfer to a friend, cash out". Setting `transfer_keeps_bucket` (default true). If the founder sets it to false, all transferred-in coins land in earned.
+- Members can also transfer from a chat thread using the coin action. The recipient is already known, so only the amount and PIN are entered.
 - Optional `transfer_daily_limit` (nullable, off by default).
 
 ### 7.6 Withdrawal
-- Everything is built, but the **Withdraw button shows "Coming soon"** until admin turns `withdraw_enabled` on. Admin can switch it off again anytime.
-- Preconditions: enabled, school-verified, PIN confirmed, saved bank account (name-resolved via Bachs), amount ≥ `withdraw_min_coins` (default 200), amount ≤ **earned_balance**, `coin_to_naira_rate` set (admin-set, currently undecided: leave the feature unusable until set).
+- **When `withdraw_enabled` is off, every withdrawal entry point and every related UI, UX, content and text is hidden from members** (wallet action, earned "withdrawable" label, bank-account section, withdrawal notifications, withdrawal history labels). Admin only sees the admin controls.
+- When enabled: campus email verification is required only if `campus_verification_enabled` is also on; PIN confirmed; saved bank account (name-resolved via Bachs); amount ≥ `withdraw_min_coins` (default 200); amount ≤ **earned_balance**; `coin_to_naira_rate` set (admin-set, currently undecided: leave the feature unusable until set).
 - Flow: debit earned coins into a `withdrawal_hold` entry, create `withdrawals` row (`pending`), call Bachs payout (automatic). On success mark `paid`; on failure/webhook failure **reverse the hold** and mark `failed`. Store NGN in kobo.
 - Optional `withdraw_fee_percent` (default 0).
 
@@ -180,13 +183,15 @@ Seed (names are placeholders):
 - Content rules shown at onboarding: 18+ only, no sexual content or solicitation. Reports of these lead to suspension.
 
 ## 9. Notifications (web push + in-app)
-Events: new chat message, Crush received/accepted/declined, new follower, like, comment/reply, transfer received, withdrawal status, school verification result.
+Events: new chat message, Crush received/accepted/declined, new follower, like, comment/reply, transfer received, withdrawal status, campus verification result. Withdrawal and campus notifications are hidden from members while their feature toggle is off.
+
+All outbound email — verification OTPs, password resets and admin broadcasts — uses **reply-to `barnee.app@gmail.com`**. That address is also the public contact on the Terms and Privacy pages.
 - VAPID keys, service worker, PWA manifest, `push_subscriptions` table. Ask for permission after a meaningful action, not on first load. iPhone push works only after "Add to Home Screen".
 - Push text must be **discreet** (e.g. "You have a new message"); never include message content or names.
 - Mirror every push in an in-app `notifications` table with unread count.
 
 ## 10. Admin area (`/admin`, custom Livewire)
-Pages: Dashboard, Users (search, suspend/ban, change username), School verifications (view email, **Revoke**), Reports, Plans (CRUD), Settings, Avatars (upload, gender, active), Withdrawals (toggle, list, retry), Ledger/Transactions, Crush types (CRUD), Crushes (history), Audit log.
+Pages: Dashboard, Users (search, suspend/ban, change username), Compose email (subject/body, individual or school-filtered recipients), Campus domains (`.edu.ng` allowlist CRUD), Campus verifications (institution/domain, **Revoke**), Reports, Plans (CRUD), Settings, Avatars (upload, gender, active), Withdrawals (toggle, list, retry), Ledger/Transactions, Crush types (CRUD), Crushes (history), Audit log.
 
 **Crush prices live in `crush_types`, not settings.** Each type stores what the sender pays, what the recipient earns, the platform difference, and the decline copy.
 
@@ -195,6 +200,7 @@ Pages: Dashboard, Users (search, suspend/ban, change username), School verificat
 | Key | Default |
 |---|---|
 | `message_cost_coins` | 3 |
+| `campus_verification_enabled` | false |
 | `crush_per_hour` | 30 (placeholder) |
 | `crush_cooldown_days` | 30 (placeholder) |
 | `transfer_fee_percent` | 2 |
@@ -218,10 +224,10 @@ Pages: Dashboard, Users (search, suspend/ban, change username), School verificat
 - Fake gateway for tests and local dev.
 
 ## 12. Data model (main tables)
-`users` (incl. `terms_accepted_at`, `privacy_accepted_at`, `consent_version`), `profiles` (is_incognito, gender, interested_in, dob, bio, school_id, department, level, work, lat, lng, city, state, details json), `schools`, `media` (owner, type, is_profile_picture, disk path, status), `avatars`, `wallets`, `wallet_entries`, `plans`, `payments`, `crush_types`, `crushes`, `conversations`, `messages`, `follows`, `posts` (incl. `quoted_post_id`, `is_anonymous`, `anon_name`), `post_media`, `comments` (`parent_id`, `reply_to_comment_id`, anonymity fields), `likes` (polymorphic), `reports`, `blocks`, `bank_accounts`, `withdrawals`, `settings`, `notifications`, `push_subscriptions`, `otps`, `audit_logs`. `profile_unlocks` remains read-only for historical audit.
+`users` (incl. `terms_accepted_at`, `privacy_accepted_at`, `consent_version`, `campus_email_domain`, `campus_institution`, `campus_email_hash`, `campus_verified_at`), `profiles` (is_incognito, gender, interested_in, dob, bio, school_id, department, level, work, lat, lng, city, state, details json), `schools`, `campus_email_domains` (domain, institution_name, is_active), `media` (owner, type, is_profile_picture, disk path, status), `avatars`, `wallets`, `wallet_entries`, `plans`, `payments`, `crush_types`, `crushes`, `conversations`, `messages`, `follows`, `posts` (incl. `quoted_post_id`, `is_anonymous`, `anon_name`), `post_media`, `comments` (`parent_id`, `reply_to_comment_id`, anonymity fields), `likes` (polymorphic), `reports`, `blocks`, `bank_accounts`, `withdrawals`, `settings`, `notifications`, `push_subscriptions`, `otps`, `audit_logs`. The full campus email is not stored. `profile_unlocks` remains read-only for historical audit.
 
 ## 13. Main screens
-Landing/Login/Register/OTP, Terms, Privacy, Consent, Onboarding steps, Grid (home), Profile (own/other), Crush sheet, Crushes inbox (Received/Sent, decline sheet), Chat list + thread, Feed (For you / Following), Post detail with comments, Compose (with Anonymous toggle), Wallet (balances, plans, history, transfer, withdraw), Notifications, Settings (Incognito switch, PIN, school verification, blocked users, bank account), Admin area.
+Landing/Login/Register/OTP, Terms, Privacy, Consent, Onboarding steps, Campus email sheet (once per login when enabled), Grid (home), Profile (own/other), Crush sheet, Crushes inbox (Received/Sent, decline sheet), Chat list + thread, Feed (For you / Following), Post detail with comments, Compose (with Anonymous toggle), Wallet (balances, plans, history, transfer, withdraw only when enabled), Notifications, Settings (Incognito switch, PIN, campus email when enabled, blocked users, bank account only when withdrawals are enabled), Admin area.
 
 The mobile dock has five items: **Home, Feed, Crushes, Chats, Me**. Crushes sits in the middle and carries a pending badge.
 
@@ -236,7 +242,7 @@ Selling phone numbers, swiping, group chats, voice/video calls, chat media, recu
 3. **Payments.** Plans page, Bachs checkout, webhook, crediting, `has_subscribed_at`, one-time Starter rule, fake gateway.
 4. **Onboarding + profiles + media.** Registration/OTP, onboarding, avatars, uploads, `MediaVisibility`, profile page, report/block basics.
 5. **Grid, Crush, chat.** Grid with filters and infinite scroll, Crush types and sending, accept/decline inbox, chat with per-message charge, Pusher + polling.
-6. **Security + money out.** PIN, school verification and admin revoke, transfers, withdrawals behind the admin flag.
+6. **Security + money out.** PIN, campus email verification with an admin toggle and domain allowlist, transfers, withdrawals hidden until the admin flag is on.
 7. **Social.** Posts, quote-reposts, comments/replies, likes, follow, feed tabs, anonymity, profile Posts tab with sub-tabs.
 8. **Moderation.** Report queue, admin actions, anonymous-author reveal with audit.
 9. **Push + hardening.** Web push events, rate limits, security pass, performance (N+1, indexes), accessibility.
@@ -244,6 +250,7 @@ Selling phone numbers, swiping, group chats, voice/video calls, chat media, recu
 ## 16. Open items for the founder
 - Real values for Crush type prices and recipient shares, `coin_to_naira_rate`, media size caps, `crush_per_hour` and `crush_cooldown_days`.
 - Final Terms and Privacy Policy copy and legal review before launch. The current pages are working placeholders.
+- Real Mailtrap Sending credentials, a verified sending domain (SPF/DKIM/DMARC), and the complete campus `.edu.ng` domain list. The admin can add domains from Campus domains.
 - Plan names. Note: price per coin currently **rises** with bigger bundles (about 0.83, 1.36, 1.25, 1.37, 1.37, 1.46 NGN per coin); confirm this is intended.
 - Whether plans should auto-renew (needs Bachs recurring support).
 - Legal check before enabling withdrawals (wallet/KYC rules) and a stricter 18+ check (e.g. selfie) before launch.

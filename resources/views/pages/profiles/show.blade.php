@@ -82,6 +82,12 @@ new class extends Component
         return auth()->id() === $this->profileUserId;
     }
 
+    #[Computed]
+    public function campusEnabled(): bool
+    {
+        return (bool) app(\App\Services\SettingsService::class)->get('campus_verification_enabled');
+    }
+
     /**
      * @return \Illuminate\Support\Collection<int, \App\Models\Media>
      */
@@ -265,11 +271,20 @@ new class extends Component
             <div class="flex flex-col items-center text-center">
                 <x-user-avatar :user="$owner" :size="120" shape="stadium" />
 
-                <div class="mt-5 flex items-center gap-2">
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
                     <h2 class="text-[24px] font-bold tracking-tight text-ink">&#64;{{ $owner->username }}</h2>
 
                     @if ($this->isSelf)
                         <span class="chip">{{ $profile->isIncognito() ? 'Incognito' : 'Visible' }}</span>
+                    @endif
+
+                    @if ($this->campusEnabled && $owner->isCampusVerified())
+                        <span class="chip bg-success/10 text-success">
+                            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m5 13 4 4L19 7" />
+                            </svg>
+                            Campus verified
+                        </span>
                     @endif
                 </div>
 

@@ -5,6 +5,7 @@
     $age = $profile?->age();
     $school = $profile?->school?->shortLabel() ?? 'Student';
     $location = $profile?->locationLabel() ?? 'Campus';
+    $campusEnabled = (bool) app(\App\Services\SettingsService::class)->get('campus_verification_enabled');
 @endphp
 
 <article {{ $attributes->class('flex flex-col rounded-tile border border-line/70 bg-white p-2 shadow-soft') }}>
@@ -18,8 +19,15 @@
     </a>
 
     <div class="mt-2 min-w-0 px-1">
-        <p class="truncate text-[14px] font-bold leading-tight text-ink">
-            &#64;{{ $user->username }}@if ($age !== null), {{ $age }}@endif
+        <p class="flex min-w-0 items-center gap-1 text-[14px] font-bold leading-tight text-ink">
+            <span class="truncate">&#64;{{ $user->username }}@if ($age !== null), {{ $age }}@endif</span>
+
+            @if ($campusEnabled && $user->isCampusVerified())
+                <svg class="size-3.5 shrink-0 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m5 13 4 4L19 7" />
+                </svg>
+                <span class="sr-only">Campus verified</span>
+            @endif
         </p>
         <p class="mt-0.5 truncate text-[12px] leading-tight text-muted">
             {{ $school }} &middot; {{ $location }}

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\OtpPurpose;
 use App\Enums\WalletBucket;
 use App\Enums\WalletEntryType;
 use App\Exceptions\InsufficientCoinsException;
@@ -19,7 +18,6 @@ class TransferService
         private readonly WalletService $wallets,
         private readonly SettingsService $settings,
         private readonly PinService $pins,
-        private readonly OtpService $otp,
         private readonly NotificationService $notifications,
     ) {}
 
@@ -62,7 +60,6 @@ class TransferService
      */
     public function quote(User $sender, User $recipient, int $amount): array
     {
-        $this->assertSchoolVerified($sender);
         $this->assertRecipient($sender, $recipient);
 
         if ($amount < 1) {
@@ -99,22 +96,6 @@ class TransferService
     }
 
     /**
-     * Send the confirmation code to the sender's account email.
-     *
-     * @return int Seconds until a resend is allowed. Zero means it was sent.
-     */
-    public function sendCode(User $sender): int
-    {
-        $this->assertSchoolVerified($sender);
-
-        if (! $sender->hasPin()) {
-            throw new TransferException('Set a 4-digit PIN in Settings before sending coins.');
-        }
-
-        return $this->otp->send($sender->email, OtpPurpose::Transfer);
-    }
-
-    /**
      * Move coins, keeping each source bucket when the setting asks for it.
      *
      * @return array{
@@ -127,16 +108,16 @@ class TransferService
      *     incoming: array<int, WalletEntry>
      * }
      */
-    public function transfer(User $sender, string $recipientUsername, int $amount, string $pin, string $code): array
+    public function transfer(User $sender, string $recipientUsername, int $amount, string $pin): array
     {
         $recipient = $this->recipient($sender, $recipientUsername);
         $quote = $this->quote($sender, $recipient, $amount);
 
-        $this->pins->verify($sender, $pin);
-
-        if (! $this->otp->verify($sender->email, $code, OtpPurpose::Transfer)) {
-            throw new TransferException('That code is not valid or has expired.');
+        if (! $sender->hasPin()) {
+            throw new TransferException('Set a 4-digit PIN in Settings before sending coins.');
         }
+
+        $this->pins->verify($sender, $pin);
 
         $senderWallet = $this->wallets->walletFor($sender);
         $recipientWallet = $this->wallets->walletFor($recipient);
@@ -244,13 +225,6 @@ class TransferService
             ->where('type', WalletEntryType::TransferOut)
             ->where('created_at', '>=', now()->startOfDay())
             ->sum('amount'));
-    }
-
-    private function assertSchoolVerified(User $sender): void
-    {
-        if (! $sender->isSchoolVerified()) {
-            throw new TransferException('Verify your school email in Settings before sending coins.');
-        }
     }
 
     private function assertRecipient(User $sender, User $recipient): void

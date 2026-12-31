@@ -50,12 +50,17 @@ new #[Layout('layouts::guest')] #[Title('Terms')] class extends Component {};
             </p>
         </section>
 
-        <section>
-            <h2 class="text-[18px] font-semibold">5. Withdrawals</h2>
-            <p class="mt-1 text-muted">
-                Only earned coins may be withdrawn, and only when withdrawals are enabled. We may ask for identity or school verification before paying out.
-            </p>
-        </section>
+        @if (app(\App\Services\SettingsService::class)->get('withdraw_enabled'))
+            <section>
+                <h2 class="text-[18px] font-semibold">5. Withdrawals</h2>
+                <p class="mt-1 text-muted">
+                    Only earned coins may be withdrawn. We may ask for identity verification before paying out.
+                    @if (app(\App\Services\SettingsService::class)->get('campus_verification_enabled'))
+                        Campus email verification may also be required while that check is on.
+                    @endif
+                </p>
+            </section>
+        @endif
 
         <section>
             <h2 class="text-[18px] font-semibold">6. Your content</h2>
@@ -73,7 +78,10 @@ new #[Layout('layouts::guest')] #[Title('Terms')] class extends Component {};
 
         <section>
             <h2 class="text-[18px] font-semibold">8. Contact</h2>
-            <p class="mt-1 text-muted">Questions about these Terms can be sent to the support address shown in the app.</p>
+            <p class="mt-1 text-muted">
+                Questions about these Terms can be sent to
+                <a href="mailto:{{ config('mail.reply_to.address') }}" class="font-semibold underline underline-offset-2">{{ config('mail.reply_to.address') }}</a>.
+            </p>
         </section>
     </div>
 

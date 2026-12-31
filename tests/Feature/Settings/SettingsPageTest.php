@@ -3,8 +3,10 @@
 use App\Enums\OtpPurpose;
 use App\Mail\OtpMail;
 use App\Models\BankAccount;
+use App\Models\CampusEmailDomain;
 use App\Models\User;
 use App\Services\PinService;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -72,8 +74,14 @@ it('changes a PIN only with the current PIN', function () {
     app(PinService::class)->verify($user->fresh(), '5678');
 });
 
-it('verifies a school email from settings', function () {
+it('verifies a campus email from settings', function () {
     Mail::fake();
+
+    app(SettingsService::class)->set('campus_verification_enabled', true);
+    CampusEmailDomain::factory()->create([
+        'domain' => 'bouesti.edu.ng',
+        'institution_name' => 'Bamidele Olumilua University',
+    ]);
 
     $user = settingsUser();
 
@@ -81,11 +89,11 @@ it('verifies a school email from settings', function () {
 
     $component = Livewire::test('pages::settings')
         ->assertSee('Not verified')
-        ->set('schoolEmail', 'Student@UNILAG.edu.ng')
+        ->set('schoolEmail', 'Student@BOUESTI.edu.ng')
         ->call('sendSchoolCode')
         ->assertHasNoErrors()
         ->assertSet('schoolStep', 'verify')
-        ->assertSet('schoolEmail', 'student@unilag.edu.ng');
+        ->assertSet('schoolEmail', 'student@bouesti.edu.ng');
 
     $mail = Mail::sent(OtpMail::class)->last();
 
@@ -95,44 +103,62 @@ it('verifies a school email from settings', function () {
         ->set('schoolCode', $mail->code)
         ->call('verifySchool')
         ->assertHasNoErrors()
-        ->assertSee('School email verified.');
+        ->assertSee('Campus email verified.');
 
     $user->refresh();
 
-    expect($user->school_email)->toBe('student@unilag.edu.ng')
-        ->and($user->isSchoolVerified())->toBeTrue();
+    expect($user->campus_email_domain)->toBe('bouesti.edu.ng')
+        ->and($user->campus_institution)->toBe('Bamidele Olumilua University')
+        ->and($user->isCampusVerified())->toBeTrue()
+        ->and($user->school_email)->toBeNull();
 });
 
-it('rejects a bad school code', function () {
+it('rejects a bad campus code', function () {
     Mail::fake();
+
+    app(SettingsService::class)->set('campus_verification_enabled', true);
+    CampusEmailDomain::factory()->create(['domain' => 'bouesti.edu.ng']);
 
     $user = settingsUser();
 
     $this->actingAs($user);
 
     Livewire::test('pages::settings')
-        ->set('schoolEmail', 'student@unilag.edu.ng')
+        ->set('schoolEmail', 'student@bouesti.edu.ng')
         ->call('sendSchoolCode')
         ->set('schoolCode', '000000')
         ->call('verifySchool')
         ->assertSee('That code is not valid or has expired.');
 
-    expect($user->fresh()->school_verified_at)->toBeNull();
+    expect($user->fresh()->campus_verified_at)->toBeNull();
 });
 
-it('asks for a school before verifying one', function () {
-    Mail::fake();
-
+it('hides all campus verification UI when the feature is off', function () {
     $user = settingsUser();
-    $user->profile->forceFill(['school_id' => null])->save();
 
-    $this->actingAs($user->fresh(['profile']));
+    $this->actingAs($user);
 
     Livewire::test('pages::settings')
-        ->assertSee('Choose your school first');
+        ->assertDontSee('Campus email')
+        ->assertDontSee('Verify an institutional email')
+        ->assertDontSee('Not verified');
+});
+
+it('shows the bank account section only when withdrawals are enabled', function () {
+    $user = settingsUser();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings')->assertDontSee('Bank account');
+
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
+    Livewire::test('pages::settings')->assertSee('Bank account');
 });
 
 it('resolves and saves a bank account', function () {
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
     $user = settingsUser();
 
     $this->actingAs($user);
@@ -154,6 +180,8 @@ it('resolves and saves a bank account', function () {
 });
 
 it('rejects a bank account that cannot be resolved', function () {
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
     $user = settingsUser();
 
     $this->actingAs($user);
@@ -174,6 +202,8 @@ it('rejects a bank account that cannot be resolved', function () {
 });
 
 it('removes a saved bank account', function () {
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
     $user = settingsUser();
     BankAccount::factory()->for($user)->create();
 

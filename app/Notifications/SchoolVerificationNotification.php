@@ -8,14 +8,14 @@ class SchoolVerificationNotification extends BarneeNotification
 
     protected function title(): string
     {
-        return 'School verification';
+        return 'Campus verification';
     }
 
     protected function body(): string
     {
         return $this->verified
-            ? 'Your school email is verified.'
-            : 'Your school verification was removed.';
+            ? 'Your campus email is verified.'
+            : 'Your campus verification was removed.';
     }
 
     protected function url(): string

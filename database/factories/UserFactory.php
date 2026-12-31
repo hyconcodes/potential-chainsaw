@@ -116,9 +116,15 @@ class UserFactory extends Factory
      */
     public function schoolVerified(string $email = 'student@unilag.edu.ng'): static
     {
+        $domain = str($email)->after('@')->lower()->value();
+
         return $this->state(fn (array $attributes) => [
-            'school_email' => $email,
-            'school_verified_at' => now(),
+            'school_email' => null,
+            'school_verified_at' => null,
+            'campus_email_domain' => $domain,
+            'campus_institution' => 'University of Lagos',
+            'campus_email_hash' => hash('sha256', fake()->unique()->uuid()),
+            'campus_verified_at' => now(),
         ]);
     }
 

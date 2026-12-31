@@ -408,7 +408,36 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
     $progress = 5;
 @endphp
 
-<div class="flex min-h-dvh flex-col">
+<div
+    class="flex min-h-dvh flex-col"
+    x-data="{
+        uploading: false,
+        progress: 0,
+        pending: 0,
+        active: '',
+        begin(kind, files) {
+            this.active = kind;
+            this.pending = files;
+            this.progress = 0;
+            this.uploading = true;
+        },
+        advance(value) {
+            this.progress = value;
+        },
+        complete() {
+            this.uploading = false;
+            this.progress = 100;
+        },
+        fail() {
+            this.uploading = false;
+        },
+    }"
+    x-on:livewire-upload-start="uploading = true"
+    x-on:livewire-upload-progress="advance($event.detail.progress)"
+    x-on:livewire-upload-finish="complete()"
+    x-on:livewire-upload-error="fail()"
+    x-on:livewire-upload-cancel="fail()"
+>
     <header class="px-6 pt-safe">
         <div class="flex h-14 items-center justify-between">
             @if ($step > 1)
@@ -439,6 +468,48 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
             <p class="mt-2 text-[15px] leading-relaxed text-muted">
                 Your profile is public to signed-in members. Your first photo becomes your profile picture. Add up to {{ app(\App\Services\SettingsService::class)->get('max_photos') }} photos and {{ app(\App\Services\SettingsService::class)->get('max_videos') }} videos.
             </p>
+
+            {{-- Reading the selection and sending it to the app: lavender. --}}
+            <div
+                x-show="uploading"
+                x-cloak
+                class="mt-4 flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-brand-soft-ink"
+                role="status"
+                aria-live="polite"
+            >
+                <svg class="size-5 shrink-0 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+
+                <div class="min-w-0 flex-1">
+                    <p class="text-[13px] font-semibold">Getting your files ready&hellip;</p>
+                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-pill bg-white/70" aria-hidden="true">
+                        <div class="h-full rounded-pill bg-brand-soft-ink transition-[width] duration-200" x-bind:style="`width: ${progress}%`"></div>
+                    </div>
+                </div>
+
+                <span class="text-[12px] font-bold tabular-nums" x-text="progress + '%'">0%</span>
+            </div>
+
+            {{-- Storing the files on R2: amber. --}}
+            <div
+                wire:loading.flex
+                wire:target="uploadMedia"
+                class="mt-4 items-center gap-3 rounded-card bg-coin-soft px-4 py-3 text-coin-ink"
+                role="status"
+                aria-live="polite"
+            >
+                <svg class="size-5 shrink-0 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+
+                <div class="min-w-0 flex-1">
+                    <p class="text-[13px] font-semibold">Saving to secure storage&hellip;</p>
+                    <p class="text-[12px]">Keep this page open and we&rsquo;ll finish it for you.</p>
+                </div>
+            </div>
 
             <div class="mt-5 grid grid-cols-3 gap-2">
                 @foreach ($this->photos as $photo)
@@ -486,35 +557,112 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
                         </button>
                     </div>
                 @endforeach
+
+                {{-- Selected files travelling to the app: lavender loading tiles. --}}
+                <template x-if="uploading">
+                    <template x-for="slot in pending" :key="`pending-${slot}`">
+                        <div class="relative flex aspect-square flex-col items-center justify-center gap-1.5 rounded-tile bg-brand-soft text-brand-soft-ink">
+                            <svg class="size-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                            </svg>
+                            <span class="text-[11px] font-bold tabular-nums" x-text="progress + '%'">0%</span>
+                        </div>
+                    </template>
+                </template>
+
+                {{-- Files waiting for storage (lavender) and being stored on R2 (amber). --}}
+                @foreach ($photoUploads as $pending)
+                    <div
+                        class="relative flex aspect-square flex-col items-center justify-center gap-1.5 rounded-tile bg-brand-soft text-brand-soft-ink transition-colors"
+                        wire:loading.class="bg-coin-soft text-coin-ink"
+                        wire:loading.class.remove="bg-brand-soft text-brand-soft-ink"
+                        wire:target="uploadMedia"
+                        aria-hidden="true"
+                    >
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" wire:loading.class="hidden" wire:target="uploadMedia">
+                            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+                            <circle cx="9" cy="10" r="1.75" />
+                            <path d="m4.5 17 4.5-4 3.5 3 3-2.5 4 3.5" />
+                        </svg>
+                        <svg class="hidden size-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" wire:loading.class.remove="hidden" wire:target="uploadMedia" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                        </svg>
+                        <span class="text-[11px] font-bold" wire:loading.class="hidden" wire:target="uploadMedia">Ready</span>
+                        <span class="hidden text-[11px] font-bold" wire:loading.class.remove="hidden" wire:target="uploadMedia">Saving</span>
+                    </div>
+                @endforeach
+
+                @foreach ($videoUploads as $pending)
+                    <div
+                        class="relative col-span-2 row-span-2 flex flex-col items-center justify-center gap-2 rounded-tile bg-brand-soft text-brand-soft-ink transition-colors"
+                        wire:loading.class="bg-coin-soft text-coin-ink"
+                        wire:loading.class.remove="bg-brand-soft text-brand-soft-ink"
+                        wire:target="uploadMedia"
+                        aria-hidden="true"
+                    >
+                        <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" wire:loading.class="hidden" wire:target="uploadMedia">
+                            <rect x="3.5" y="6" width="12" height="12" rx="2.5" />
+                            <path d="m15.5 10 5-3v10l-5-3" />
+                        </svg>
+                        <svg class="hidden size-7 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" wire:loading.class.remove="hidden" wire:target="uploadMedia" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                        </svg>
+                        <span class="text-[12px] font-bold" wire:loading.class="hidden" wire:target="uploadMedia">Ready to upload</span>
+                        <span class="hidden text-[12px] font-bold" wire:loading.class.remove="hidden" wire:target="uploadMedia">Saving&hellip;</span>
+                    </div>
+                @endforeach
             </div>
 
             <div class="mt-5 grid grid-cols-2 gap-3">
                 <div>
-                    <label for="photo-upload" class="flex h-[48px] cursor-pointer items-center justify-center gap-2 rounded-pill border border-dashed border-line bg-surface text-[13px] font-semibold text-muted transition hover:border-accent">
-                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <label
+                        for="photo-upload"
+                        class="flex h-[48px] cursor-pointer items-center justify-center gap-2 rounded-pill border border-dashed border-line bg-surface text-[13px] font-semibold text-muted transition hover:border-accent"
+                        x-bind:class="uploading ? 'pointer-events-none opacity-60' : ''"
+                        wire:loading.class="pointer-events-none opacity-60"
+                        wire:target="uploadMedia"
+                    >
+                        <svg x-show="uploading && active === 'photos'" x-cloak class="size-4 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                        </svg>
+                        <svg x-show="!(uploading && active === 'photos')" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 5v14M5 12h14" />
                         </svg>
-                        Photos
+                        <span x-text="uploading && active === 'photos' ? `Uploading ${progress}%` : 'Photos'">Photos</span>
                     </label>
-                    <input id="photo-upload" type="file" wire:model="photoUploads" multiple accept="image/jpeg,image/png,image/webp" class="sr-only">
+                    <input id="photo-upload" type="file" wire:model="photoUploads" multiple accept="image/jpeg,image/png,image/webp" class="sr-only" x-on:change="begin('photos', $event.target.files.length)">
                 </div>
 
                 <div>
-                    <label for="video-upload" class="flex h-[48px] cursor-pointer items-center justify-center gap-2 rounded-pill border border-dashed border-line bg-surface text-[13px] font-semibold text-muted transition hover:border-accent">
-                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <label
+                        for="video-upload"
+                        class="flex h-[48px] cursor-pointer items-center justify-center gap-2 rounded-pill border border-dashed border-line bg-surface text-[13px] font-semibold text-muted transition hover:border-accent"
+                        x-bind:class="uploading ? 'pointer-events-none opacity-60' : ''"
+                        wire:loading.class="pointer-events-none opacity-60"
+                        wire:target="uploadMedia"
+                    >
+                        <svg x-show="uploading && active === 'videos'" x-cloak class="size-4 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" class="opacity-25" />
+                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                        </svg>
+                        <svg x-show="!(uploading && active === 'videos')" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect x="3.5" y="6" width="12" height="12" rx="2.5" />
                             <path d="m15.5 10 5-3v10l-5-3" />
                         </svg>
-                        Video
+                        <span x-text="uploading && active === 'videos' ? `Uploading ${progress}%` : 'Video'">Video</span>
                     </label>
-                    <input id="video-upload" type="file" wire:model="videoUploads" accept="video/mp4,video/quicktime,video/webm" class="sr-only">
+                    <input id="video-upload" type="file" wire:model="videoUploads" accept="video/mp4,video/quicktime,video/webm" class="sr-only" x-on:change="begin('videos', $event.target.files.length)">
                 </div>
             </div>
 
             @if (count($photoUploads) > 0 || count($videoUploads) > 0)
                 <x-ui.button type="button" variant="secondary" class="mt-3" wire:click="uploadMedia" wire:loading.attr="disabled" wire:target="uploadMedia">
                     <span wire:loading.remove wire:target="uploadMedia">Upload selected files</span>
-                    <span wire:loading wire:target="uploadMedia">Uploading&hellip;</span>
+                    <span wire:loading wire:target="uploadMedia">Saving to storage&hellip;</span>
                 </x-ui.button>
             @endif
 
@@ -705,7 +853,7 @@ new #[Layout('layouts::onboarding')] #[Title('Set up your profile')] class exten
         @enderror
 
         @if ($step < 5)
-            <x-ui.button type="button" wire:click="next" wire:loading.attr="disabled" wire:target="next,uploadMedia">
+            <x-ui.button type="button" wire:click="next" wire:loading.attr="disabled" wire:target="next,uploadMedia" x-bind:disabled="uploading">
                 Continue
             </x-ui.button>
         @else

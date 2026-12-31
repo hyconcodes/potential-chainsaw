@@ -1,14 +1,13 @@
 <?php
 
+use App\Enums\WalletBucket;
 use App\Enums\WalletEntryType;
-use App\Mail\OtpMail;
 use App\Models\BankAccount;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletEntry;
 use App\Services\SettingsService;
 use App\Services\WalletService;
-use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 
 it('shows the wallet balances and history', function () {
@@ -42,9 +41,7 @@ it('shows an empty history state', function () {
         ->assertSee('Get coins');
 });
 
-it('sends a transfer from the wallet page after PIN and email code', function () {
-    Mail::fake();
-
+it('sends a transfer from the wallet page with only the PIN', function () {
     $sender = User::factory()->onboarded()->schoolVerified()->withPin()->create();
     Wallet::factory()->for($sender)->withBalances(purchased: 100)->create();
 
@@ -57,9 +54,8 @@ it('sends a transfer from the wallet page after PIN and email code', function ()
         ->set('amount', '40')
         ->call('reviewTransfer')
         ->assertHasNoErrors()
-        ->assertSet('transferStep', 'verify')
+        ->assertSet('transferStep', 'confirm')
         ->set('pin', '1234')
-        ->set('code', Mail::sent(OtpMail::class)->last()->code)
         ->call('transfer')
         ->assertHasNoErrors()
         ->assertSet('transferStep', 'done')
@@ -74,8 +70,6 @@ it('sends a transfer from the wallet page after PIN and email code', function ()
 });
 
 it('shows the transfer error when the recipient is unknown', function () {
-    Mail::fake();
-
     $sender = User::factory()->onboarded()->schoolVerified()->withPin()->create();
     Wallet::factory()->for($sender)->withBalances(purchased: 100)->create();
 
@@ -87,29 +81,30 @@ it('shows the transfer error when the recipient is unknown', function () {
         ->call('reviewTransfer')
         ->assertSet('transferStep', 'form')
         ->assertSee('We could not find that username.');
-
-    Mail::assertNothingSent();
 });
 
-it('asks an unverified member to verify their school before transferring', function () {
+it('lets a member with a PIN transfer without campus verification', function () {
     $user = User::factory()->onboarded()->withPin()->create();
     Wallet::factory()->for($user)->withBalances(purchased: 100)->create();
 
     $this->actingAs($user);
 
     Livewire::test('pages::wallet')
-        ->assertSee('Verify your school email to transfer.')
-        ->assertSee('Open settings');
+        ->assertDontSee('Verify your school email to transfer.')
+        ->call('openTransfer')
+        ->assertDispatched('open-sheet', name: 'transfer');
 });
 
-it('shows a coming soon gate while withdrawals are disabled', function () {
+it('hides withdrawals completely while they are disabled', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user);
 
     Livewire::test('pages::wallet')
+        ->assertDontSee('Withdraw')
+        ->assertDontSee('withdrawable')
         ->call('openWithdraw')
-        ->assertSee('Withdrawals are coming soon.');
+        ->assertNotDispatched('open-sheet');
 });
 
 it('shows the withdrawal gate when no coin rate is set', function () {
@@ -172,4 +167,28 @@ it('shows a withdrawal error for a wrong PIN without holding coins', function ()
         ->assertSee('That PIN is not correct.');
 
     expect(app(WalletService::class)->walletFor($user)->earned_balance)->toBe(500);
+});
+
+it('hides withdrawal history while withdrawals are off', function () {
+    $user = User::factory()->create();
+    $wallet = Wallet::factory()->for($user)->withBalances(earned: 500)->create();
+
+    WalletEntry::factory()->for($wallet)->create([
+        'type' => WalletEntryType::WithdrawalHold,
+        'bucket' => WalletBucket::Earned,
+        'amount' => -200,
+        'balances_after' => ['purchased' => 0, 'earned' => 300],
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::wallet')
+        ->assertDontSee('Withdrawal')
+        ->assertDontSee('withdrawable');
+
+    app(SettingsService::class)->set('withdraw_enabled', true);
+
+    Livewire::test('pages::wallet')
+        ->assertSee('Withdrawal')
+        ->assertSee('withdrawable');
 });

@@ -41,6 +41,21 @@ it('requires a profile picture before continuing', function () {
         ->assertSet('step', 1);
 });
 
+it('shows a loading state for the selection and a different one for storage', function () {
+    $user = User::factory()->create();
+    incompleteProfile($user);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::onboarding')
+        ->assertSee('Getting your files ready')
+        ->assertSee('Saving to secure storage')
+        ->assertSeeHtml('livewire-upload-progress')
+        ->assertSeeHtml('wire:target="uploadMedia"')
+        ->assertSeeHtml('bg-brand-soft')
+        ->assertSeeHtml('bg-coin-soft');
+});
+
 it('stores uploads on the private disk and sets the first photo as the profile picture', function () {
     Queue::fake();
     Storage::fake('local');

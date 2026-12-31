@@ -1,7 +1,7 @@
 @props(['class' => ''])
 
 @php
-    $unread = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
+    $unread = auth()->check() ? auth()->user()->visibleUnreadCount() : 0;
 @endphp
 
 <a

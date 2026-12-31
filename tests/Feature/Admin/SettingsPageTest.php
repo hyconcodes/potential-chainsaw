@@ -53,3 +53,14 @@ it('uses the saved app name in the manifest', function () {
         ->assertOk()
         ->assertJsonPath('name', 'Velvet');
 });
+
+it('refuses campus verification without an active domain', function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    Livewire::test('pages::admin.settings')
+        ->set('form.campus_verification_enabled', true)
+        ->call('save')
+        ->assertHasErrors(['form.campus_verification_enabled']);
+
+    expect(app(SettingsService::class)->get('campus_verification_enabled'))->toBeFalse();
+});

@@ -94,8 +94,8 @@ class WithdrawalService
             throw new WithdrawalException($reason);
         }
 
-        if (! $user->isSchoolVerified()) {
-            throw new WithdrawalException('Verify your school email before withdrawing.');
+        if ((bool) $this->settings->get('campus_verification_enabled') && ! $user->isCampusVerified()) {
+            throw new WithdrawalException('Verify your campus email before withdrawing.');
         }
 
         $account = BankAccount::query()->where('user_id', $user->getKey())->first();

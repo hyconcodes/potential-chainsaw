@@ -28,8 +28,6 @@ new #[Title('Wallet')] class extends Component
 
     public string $pin = '';
 
-    public string $code = '';
-
     public string $transferError = '';
 
     public string $sentTo = '';
@@ -67,9 +65,27 @@ new #[Title('Wallet')] class extends Component
     {
         return WalletEntry::query()
             ->where('wallet_id', $this->wallet->getKey())
+            ->when(! $this->withdrawEnabled, fn ($query) => $query->whereNotIn('type', [
+                WalletEntryType::WithdrawalHold,
+                WalletEntryType::WithdrawalReverse,
+                WalletEntryType::WithdrawalFee,
+            ]))
             ->latest('id')
             ->limit(40)
             ->get();
+    }
+
+    #[Computed]
+    public function withdrawEnabled(): bool
+    {
+        return (bool) app(SettingsService::class)->get('withdraw_enabled');
+    }
+
+    #[Computed]
+    public function campusRequiredForWithdrawal(): bool
+    {
+        return (bool) app(SettingsService::class)->get('campus_verification_enabled')
+            && ! auth()->user()->isCampusVerified();
     }
 
     #[Computed]
@@ -93,7 +109,7 @@ new #[Title('Wallet')] class extends Component
     #[Computed]
     public function canTransfer(): bool
     {
-        return auth()->user()->isSchoolVerified() && auth()->user()->hasPin();
+        return auth()->user()->hasPin();
     }
 
     public function openTransfer(): void
@@ -103,7 +119,7 @@ new #[Title('Wallet')] class extends Component
     }
 
     /**
-     * Resolve the recipient, price the transfer and send the email code.
+     * Resolve the recipient and price the transfer before the PIN step.
      */
     public function reviewTransfer(TransferService $transfers): void
     {
@@ -120,7 +136,6 @@ new #[Title('Wallet')] class extends Component
         try {
             $recipient = $transfers->recipient(auth()->user(), $this->username);
             $quote = $transfers->quote(auth()->user(), $recipient, (int) $this->amount);
-            $wait = $transfers->sendCode(auth()->user());
         } catch (TransferException|InsufficientCoinsException|\InvalidArgumentException $exception) {
             $this->transferError = $exception->getMessage();
 
@@ -135,34 +150,7 @@ new #[Title('Wallet')] class extends Component
 
         $this->username = $recipient->username;
         $this->sentFee = $quote['fee'];
-        $this->transferStep = 'verify';
-
-        $this->dispatch(
-            'toast',
-            message: $wait > 0
-                ? 'A code was sent moments ago. Check your email.'
-                : 'We sent a 6-digit code to '.auth()->user()->email.'.',
-        );
-    }
-
-    public function resendCode(TransferService $transfers): void
-    {
-        $this->transferError = '';
-
-        try {
-            $wait = $transfers->sendCode(auth()->user());
-        } catch (TransferException|\InvalidArgumentException $exception) {
-            $this->transferError = $exception->getMessage();
-
-            return;
-        }
-
-        $this->dispatch(
-            'toast',
-            message: $wait > 0
-                ? 'Wait '.$wait.'s before asking for another code.'
-                : 'A new code is on its way.',
-        );
+        $this->transferStep = 'confirm';
     }
 
     public function transfer(TransferService $transfers): void
@@ -171,10 +159,8 @@ new #[Title('Wallet')] class extends Component
 
         $this->validate([
             'pin' => ['required', 'digits:4'],
-            'code' => ['required', 'digits:6'],
         ], [
             'pin.digits' => 'Your PIN is four digits.',
-            'code.digits' => 'The email code is six digits.',
         ]);
 
         try {
@@ -183,7 +169,6 @@ new #[Title('Wallet')] class extends Component
                 $this->username,
                 (int) $this->amount,
                 $this->pin,
-                $this->code,
             );
         } catch (InvalidPinException|PinLockedException|TransferException|InsufficientCoinsException|\InvalidArgumentException $exception) {
             $this->transferError = $exception->getMessage();
@@ -202,7 +187,6 @@ new #[Title('Wallet')] class extends Component
         $this->sentFee = $result['fee'];
         $this->transferStep = 'done';
         $this->pin = '';
-        $this->code = '';
 
         unset($this->wallet, $this->history);
 
@@ -211,12 +195,20 @@ new #[Title('Wallet')] class extends Component
 
     public function openWithdraw(): void
     {
+        if (! $this->withdrawEnabled) {
+            return;
+        }
+
         $this->resetWithdraw();
         $this->dispatch('open-sheet', name: 'withdraw');
     }
 
     public function withdraw(WithdrawalService $withdrawals): void
     {
+        if (! $this->withdrawEnabled) {
+            return;
+        }
+
         $this->withdrawError = '';
 
         $this->validate([
@@ -252,7 +244,7 @@ new #[Title('Wallet')] class extends Component
 
     public function resetTransfer(): void
     {
-        $this->reset('transferStep', 'username', 'amount', 'pin', 'code', 'transferError', 'sentTo', 'sentAmount', 'sentFee');
+        $this->reset('transferStep', 'username', 'amount', 'pin', 'transferError', 'sentTo', 'sentAmount', 'sentFee');
         $this->resetValidation();
     }
 
@@ -326,23 +318,29 @@ new #[Title('Wallet')] class extends Component
 
         <div class="mt-4 flex flex-wrap gap-2">
             <span class="coin-pill">Purchased {{ number_format($wallet->purchased_balance) }}</span>
-            <span class="chip">Earned {{ number_format($wallet->earned_balance) }} &middot; withdrawable</span>
+            <span class="chip">
+                Earned {{ number_format($wallet->earned_balance) }}@if ($this->withdrawEnabled) &middot; withdrawable @endif
+            </span>
         </div>
     </section>
 
     <main class="space-y-4 px-4 pt-4">
-        <div class="grid grid-cols-3 gap-2">
+        <div @class(['grid gap-2', 'grid-cols-3' => $this->withdrawEnabled, 'grid-cols-2' => ! $this->withdrawEnabled])>
             <a href="{{ route('plans') }}" class="btn btn-secondary h-12 px-2" wire:navigate>Top up</a>
 
             <button type="button" class="btn btn-secondary h-12 px-2" wire:click="openTransfer">Transfer</button>
 
-            <button type="button" class="btn btn-secondary relative h-12 px-2" wire:click="openWithdraw">
-                Withdraw
+            @if ($this->withdrawEnabled)
+                <button type="button" class="btn btn-secondary relative h-12 px-2" wire:click="openWithdraw">
+                    Withdraw
 
-                @if ($this->withdrawReason !== null)
-                    <span class="absolute -top-2 right-1 rounded-pill bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-soft-ink">Soon</span>
-                @endif
-            </button>
+                    @if ($this->withdrawReason !== null)
+                        <span class="absolute -top-2 right-1 rounded-pill bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-soft-ink">Soon</span>
+                    @elseif ($this->campusRequiredForWithdrawal)
+                        <span class="absolute -top-2 right-1 rounded-pill bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-soft-ink">Verify</span>
+                    @endif
+                </button>
+            @endif
         </div>
 
         <section aria-labelledby="history-heading">
@@ -421,13 +419,7 @@ new #[Title('Wallet')] class extends Component
 
             @unless ($this->canTransfer)
                 <div class="mt-4 rounded-tile bg-brand-soft/60 p-4">
-                    <p class="text-[14px] font-semibold text-brand-soft-ink">
-                        @if (! auth()->user()->isSchoolVerified())
-                            Verify your school email to transfer.
-                        @else
-                            Create a 4-digit PIN to transfer.
-                        @endif
-                    </p>
+                    <p class="text-[14px] font-semibold text-brand-soft-ink">Create a 4-digit PIN to transfer.</p>
 
                     <a href="{{ route('settings') }}" class="btn btn-secondary mt-3 h-10 w-full" wire:navigate x-on:click="$dispatch('close-sheet')">Open settings</a>
                 </div>
@@ -464,7 +456,7 @@ new #[Title('Wallet')] class extends Component
                     <span wire:loading wire:target="reviewTransfer">Checking&hellip;</span>
                 </x-ui.button>
             </form>
-        @elseif ($transferStep === 'verify')
+        @elseif ($transferStep === 'confirm')
             <div class="mt-3 rounded-tile bg-surface p-4">
                 <p class="text-[13px] font-semibold uppercase tracking-widest text-muted">You are sending</p>
                 <p class="mt-1 text-[24px] font-bold tracking-tight text-ink">{{ number_format((int) $amount) }} coins</p>
@@ -472,7 +464,7 @@ new #[Title('Wallet')] class extends Component
                 <p class="mt-2 text-[13px] font-medium text-ink">Total {{ number_format((int) $amount + $sentFee) }} coins</p>
             </div>
 
-            <p class="mt-4 text-[14px] leading-relaxed text-muted">Enter your PIN and the 6-digit code sent to <span class="font-semibold text-ink">{{ auth()->user()->email }}</span>.</p>
+            <p class="mt-4 text-[14px] leading-relaxed text-muted">Enter your 4-digit PIN to confirm.</p>
 
             <form wire:submit="transfer" class="mt-4 space-y-4">
                 <x-ui.field
@@ -486,16 +478,6 @@ new #[Title('Wallet')] class extends Component
                     required
                 />
 
-                <x-ui.field
-                    name="code"
-                    label="Email code"
-                    inputmode="numeric"
-                    maxlength="6"
-                    wire:model="code"
-                    autocomplete="one-time-code"
-                    required
-                />
-
                 @if ($transferError !== '')
                     <p class="rounded-tile bg-danger/5 p-3 text-[13px] font-medium leading-relaxed text-danger" role="alert">{{ $transferError }}</p>
                 @endif
@@ -505,10 +487,7 @@ new #[Title('Wallet')] class extends Component
                     <span wire:loading wire:target="transfer">Sending&hellip;</span>
                 </x-ui.button>
 
-                <div class="flex items-center justify-between gap-3">
-                    <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="resetTransfer">Back</button>
-                    <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="resendCode">Resend code</button>
-                </div>
+                <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="resetTransfer">Back</button>
             </form>
         @else
             <div class="mt-6 flex flex-col items-center text-center">
@@ -531,6 +510,7 @@ new #[Title('Wallet')] class extends Component
         @endif
     </x-sheet>
 
+    @if ($this->withdrawEnabled)
     <x-sheet name="withdraw" title="Withdraw coins">
         @if ($this->withdrawReason !== null)
             <div class="mt-4 rounded-card bg-brand-soft/60 p-5">
@@ -567,6 +547,18 @@ new #[Title('Wallet')] class extends Component
             </div>
 
             <button type="button" class="btn btn-secondary mt-4 w-full" x-on:click="$dispatch('close-sheet')">Close</button>
+        @elseif ($this->campusRequiredForWithdrawal)
+            <div class="mt-4 rounded-card bg-brand-soft/60 p-5">
+                <p class="text-[15px] font-semibold text-brand-soft-ink">Verify your campus email to withdraw</p>
+                <p class="mt-2 text-[14px] leading-relaxed text-brand-soft-ink/80">
+                    Withdrawals need a campus email verified against an approved institution domain.
+                </p>
+            </div>
+
+            <div class="mt-4 space-y-2">
+                <a href="{{ route('settings') }}" class="btn" wire:navigate x-on:click="$dispatch('close-sheet')">Open settings</a>
+                <button type="button" class="btn btn-secondary" x-on:click="$dispatch('close-sheet')">Not now</button>
+            </div>
         @elseif ($withdrawStep === 'form')
             <p class="mt-2 text-[14px] leading-relaxed text-muted">
                 Withdraw from your earned balance. The smallest withdrawal is {{ number_format($this->minimumWithdrawal) }} coins.
@@ -656,4 +648,5 @@ new #[Title('Wallet')] class extends Component
             </div>
         @endif
     </x-sheet>
+    @endif
 </div>

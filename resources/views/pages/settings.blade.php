@@ -5,9 +5,10 @@ use App\Exceptions\PinLockedException;
 use App\Models\BankAccount;
 use App\Models\User;
 use App\Services\BankAccountService;
+use App\Services\CampusVerificationService;
 use App\Services\Payments\PaymentGateway;
 use App\Services\PinService;
-use App\Services\SchoolVerificationService;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -51,14 +52,13 @@ new #[Title('Settings')] class extends Component
      */
     public array $banks = [];
 
-    public function mount(): void
+    public function mount(SettingsService $settings): void
     {
         $user = auth()->user();
 
-        $this->schoolEmail = $user->school_email ?? '';
         $this->incognito = (bool) $user->profile?->is_incognito;
 
-        if ($user->bankAccount()->doesntExist()) {
+        if ((bool) $settings->get('withdraw_enabled') && $user->bankAccount()->doesntExist()) {
             $this->loadBanks();
         }
     }
@@ -93,6 +93,18 @@ new #[Title('Settings')] class extends Component
     public function bankAccount(): ?BankAccount
     {
         return $this->user->bankAccount;
+    }
+
+    #[Computed]
+    public function campusEnabled(): bool
+    {
+        return (bool) app(SettingsService::class)->get('campus_verification_enabled');
+    }
+
+    #[Computed]
+    public function withdrawEnabled(): bool
+    {
+        return (bool) app(SettingsService::class)->get('withdraw_enabled');
     }
 
     public function createPin(PinService $pins): void
@@ -157,7 +169,7 @@ new #[Title('Settings')] class extends Component
         $this->dispatch('toast', message: 'PIN changed.');
     }
 
-    public function sendSchoolCode(SchoolVerificationService $school): void
+    public function sendSchoolCode(CampusVerificationService $campus): void
     {
         $this->schoolError = '';
         $this->schoolMessage = '';
@@ -165,11 +177,12 @@ new #[Title('Settings')] class extends Component
         $this->validate([
             'schoolEmail' => ['required', 'email', 'max:255'],
         ], [
-            'schoolEmail.email' => 'Enter a valid school email address.',
+            'schoolEmail.email' => 'Enter a valid campus email address.',
         ]);
 
         try {
-            $wait = $school->send($this->user, $this->schoolEmail);
+            $institution = $campus->institutionFor($this->schoolEmail);
+            $wait = $campus->send($this->user, $this->schoolEmail);
         } catch (\InvalidArgumentException $exception) {
             $this->schoolError = $exception->getMessage();
 
@@ -184,6 +197,7 @@ new #[Title('Settings')] class extends Component
 
         $this->schoolStep = 'verify';
         $this->schoolEmail = mb_strtolower(trim($this->schoolEmail));
+        $this->schoolMessage = $institution;
 
         $this->dispatch(
             'toast',
@@ -193,7 +207,7 @@ new #[Title('Settings')] class extends Component
         );
     }
 
-    public function verifySchool(SchoolVerificationService $school): void
+    public function verifySchool(CampusVerificationService $campus): void
     {
         $this->schoolError = '';
         $this->schoolMessage = '';
@@ -201,11 +215,11 @@ new #[Title('Settings')] class extends Component
         $this->validate([
             'schoolCode' => ['required', 'digits:6'],
         ], [
-            'schoolCode.digits' => 'The school code is six digits.',
+            'schoolCode.digits' => 'The campus code is six digits.',
         ]);
 
         try {
-            $school->verify($this->user, $this->schoolEmail, $this->schoolCode);
+            $campus->verify($this->user, $this->schoolEmail, $this->schoolCode);
         } catch (\InvalidArgumentException $exception) {
             $this->schoolError = $exception->getMessage();
 
@@ -218,22 +232,26 @@ new #[Title('Settings')] class extends Component
             return;
         }
 
-        $this->reset('schoolCode', 'schoolStep');
-        $this->schoolMessage = 'School email verified.';
+        $this->reset('schoolCode', 'schoolStep', 'schoolEmail');
+        $this->schoolMessage = 'Campus email verified.';
         unset($this->user);
 
-        $this->dispatch('toast', message: 'Your school email is verified. Transfers and withdrawals are unlocked.');
+        $this->dispatch('toast', message: 'Campus email verified.');
     }
 
-    public function revokeSchoolCode(): void
+    public function changeCampusEmail(CampusVerificationService $campus): void
     {
+        $campus->revoke(auth()->user(), app(\App\Services\AuditLogger::class));
+
         unset($this->user);
 
         $this->schoolStep = 'form';
         $this->schoolCode = '';
-        $this->schoolEmail = auth()->user()->school_email ?? '';
+        $this->schoolEmail = '';
         $this->schoolMessage = '';
         $this->schoolError = '';
+
+        $this->dispatch('toast', message: 'Campus verification removed.');
     }
 
     public function saveBank(BankAccountService $bankAccounts): void
@@ -402,7 +420,9 @@ new #[Title('Settings')] class extends Component
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-[18px] font-semibold text-ink">Security PIN</h2>
-                    <p class="mt-1 text-[13px] leading-relaxed text-muted">A 4-digit PIN confirms transfers and withdrawals.</p>
+                    <p class="mt-1 text-[13px] leading-relaxed text-muted">
+                        {{ $this->withdrawEnabled ? 'A 4-digit PIN confirms transfers and withdrawals.' : 'A 4-digit PIN confirms transfers.' }}
+                    </p>
                 </div>
 
                 <span @class(['chip shrink-0', 'chip-on' => $user->hasPin()])>{{ $user->hasPin() ? 'Set' : 'Not set' }}</span>
@@ -484,87 +504,90 @@ new #[Title('Settings')] class extends Component
 
         <x-push-settings />
 
-        <section class="card p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <h2 class="text-[18px] font-semibold text-ink">School verification</h2>
-                    <p class="mt-1 text-[13px] leading-relaxed text-muted">Required before you can transfer or withdraw coins.</p>
-                </div>
-
-                <span @class([
-                    'chip shrink-0',
-                    'bg-success/10 text-success' => $user->isSchoolVerified(),
-                ])>{{ $user->isSchoolVerified() ? 'Verified' : 'Not verified' }}</span>
-            </div>
-
-            @if ($schoolMessage !== '')
-                <p class="mt-3 rounded-tile bg-success/10 p-3 text-[13px] font-medium text-success" role="status">{{ $schoolMessage }}</p>
-            @endif
-
-            @if ($schoolError !== '')
-                <p class="mt-3 rounded-tile bg-danger/5 p-3 text-[13px] font-medium leading-relaxed text-danger" role="alert">{{ $schoolError }}</p>
-            @endif
-
-            @if ($user->isSchoolVerified())
-                <div class="mt-4 rounded-tile bg-surface p-4">
-                    <p class="text-[13px] font-semibold uppercase tracking-widest text-muted">Verified email</p>
-                    <p class="mt-1 break-all text-[15px] font-medium text-ink">{{ $user->school_email }}</p>
-
-                    @if ($user->profile?->school)
-                        <p class="mt-2 text-[13px] text-muted">{{ $user->profile->school->name }}</p>
-                    @endif
-                </div>
-
-                <p class="mt-3 text-[12px] leading-relaxed text-muted">To verify a different email, ask an admin to revoke this one first.</p>
-            @elseif ($user->profile?->school === null)
-                <div class="mt-4 rounded-tile bg-brand-soft/60 p-4">
-                    <p class="text-[14px] font-semibold text-brand-soft-ink">Choose your school first</p>
-                    <p class="mt-1 text-[13px] leading-relaxed text-brand-soft-ink/80">Finish onboarding so we know which school to verify.</p>
-
-                    <a href="{{ route('onboarding') }}" class="btn btn-secondary mt-3 h-10 w-auto px-4 text-[14px]" wire:navigate>Finish onboarding</a>
-                </div>
-            @elseif ($schoolStep === 'form')
-                <form wire:submit="sendSchoolCode" class="mt-4 space-y-3">
-                    <x-ui.field
-                        name="schoolEmail"
-                        label="School email"
-                        type="email"
-                        wire:model="schoolEmail"
-                        placeholder="you@university.edu.ng"
-                        autocomplete="email"
-                        autocapitalize="none"
-                        required
-                    />
-
-                    <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="sendSchoolCode">Send code</x-ui.button>
-                </form>
-            @else
-                <p class="mt-4 text-[14px] leading-relaxed text-muted">
-                    Enter the 6-digit code sent to <span class="font-semibold text-ink">{{ $schoolEmail }}</span>.
-                </p>
-
-                <form wire:submit="verifySchool" class="mt-4 space-y-3">
-                    <x-ui.field
-                        name="schoolCode"
-                        label="Verification code"
-                        inputmode="numeric"
-                        maxlength="6"
-                        wire:model="schoolCode"
-                        autocomplete="one-time-code"
-                        required
-                    />
-
-                    <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifySchool">Verify email</x-ui.button>
-
-                    <div class="flex items-center justify-between gap-3">
-                        <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="revokeSchoolCode">Change email</button>
-                        <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="sendSchoolCode">Resend code</button>
+        @if ($this->campusEnabled)
+            <section class="card p-5">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-[18px] font-semibold text-ink">Campus email</h2>
+                        <p class="mt-1 text-[13px] leading-relaxed text-muted">
+                            Verify an institutional email to get a campus badge.
+                            @if ($this->withdrawEnabled)
+                                It is required before you can withdraw coins.
+                            @endif
+                        </p>
                     </div>
-                </form>
-            @endif
-        </section>
 
-        <section class="card p-5">
+                    <span @class([
+                        'chip shrink-0',
+                        'bg-success/10 text-success' => $user->isCampusVerified(),
+                    ])>{{ $user->isCampusVerified() ? 'Verified' : 'Not verified' }}</span>
+                </div>
+
+                @if ($schoolMessage !== '')
+                    <p class="mt-3 rounded-tile bg-success/10 p-3 text-[13px] font-medium text-success" role="status">{{ $schoolMessage }}</p>
+                @endif
+
+                @if ($schoolError !== '')
+                    <p class="mt-3 rounded-tile bg-danger/5 p-3 text-[13px] font-medium leading-relaxed text-danger" role="alert">{{ $schoolError }}</p>
+                @endif
+
+                @if ($user->isCampusVerified())
+                    <div class="mt-4 rounded-tile bg-surface p-4">
+                        <p class="text-[13px] font-semibold uppercase tracking-widest text-muted">Verified institution</p>
+                        <p class="mt-1 text-[15px] font-medium text-ink">{{ $user->campus_institution }}</p>
+                        <p class="mt-1 break-all text-[13px] text-muted">{{ $user->campus_email_domain }}</p>
+                        <p class="mt-2 text-[12px] text-muted">Verified {{ $user->campus_verified_at?->format('j M Y') }}</p>
+                    </div>
+
+                    <button type="button" class="btn btn-secondary mt-3 h-10 w-auto px-4 text-[14px]" wire:click="changeCampusEmail">
+                        Change campus email
+                    </button>
+                @elseif ($schoolStep === 'form')
+                    <form wire:submit="sendSchoolCode" class="mt-4 space-y-3">
+                        <x-ui.field
+                            name="schoolEmail"
+                            label="Campus email"
+                            type="email"
+                            wire:model="schoolEmail"
+                            placeholder="you@university.edu.ng"
+                            autocomplete="email"
+                            autocapitalize="none"
+                            required
+                        />
+
+                        <p class="text-[12px] leading-relaxed text-muted">Only allowlisted .edu.ng domains are accepted. We never contact your school.</p>
+
+                        <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="sendSchoolCode">Send code</x-ui.button>
+                    </form>
+                @else
+                    <p class="mt-4 text-[14px] leading-relaxed text-muted">
+                        Enter the 6-digit code sent to <span class="font-semibold text-ink">{{ $schoolEmail }}</span>.
+                    </p>
+
+                    <form wire:submit="verifySchool" class="mt-4 space-y-3">
+                        <x-ui.field
+                            name="schoolCode"
+                            label="Verification code"
+                            inputmode="numeric"
+                            maxlength="6"
+                            wire:model="schoolCode"
+                            autocomplete="one-time-code"
+                            required
+                        />
+
+                        <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifySchool">Verify email</x-ui.button>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="$set('schoolStep', 'form')">Change email</button>
+                            <button type="button" class="btn btn-secondary h-10 w-auto px-4 text-[14px]" wire:click="sendSchoolCode">Resend code</button>
+                        </div>
+                    </form>
+                @endif
+            </section>
+        @endif
+
+        @if ($this->withdrawEnabled)
+            <section class="card p-5">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-[18px] font-semibold text-ink">Bank account</h2>
@@ -641,6 +664,7 @@ new #[Title('Settings')] class extends Component
                     </x-ui.button>
                 </form>
             @endif
-        </section>
+            </section>
+        @endif
     </main>
 </div>

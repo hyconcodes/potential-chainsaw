@@ -1,4 +1,4 @@
-const CACHE_NAME = 'app-shell-v3';
+const CACHE_NAME = 'app-shell-v6';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png'];
 
@@ -90,7 +90,7 @@ self.addEventListener('push', (event) => {
         self.registration.showNotification(payload.title || 'New notification', {
             body: payload.body || 'Open the app to see more.',
             icon: payload.icon || '/icons/icon-192.png',
-            badge: payload.badge || '/logo/barnee-mark-transparent.png',
+            badge: payload.badge || '/logo/barnee-main.png',
             tag: payload.tag || 'barnee',
             data: { url: target },
         }),
